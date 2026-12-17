@@ -47,8 +47,8 @@ def make_handler_v3(agent, token):
                 if u.path == "/api/v3/tile":
                     return self._send(200, agent.tile_view(q["tile"][0]))
                 if u.path == "/api/v3/candidates":
-                    if agent.blinded:
-                        return self._send(403, {"error": "blinded reference session: agent proposals are hidden"})
+                    if agent.blinded or agent.conventional:
+                        return self._send(403, {"error": "agent proposals are hidden in this session mode/arm"})
                     return self._send(200, agent.candidates(q["tile"][0], int(q["obj"][0])))
                 if u.path == "/api/v3/image":
                     ok, png = cv2.imencode(".png", agent.img(q["tile"][0]))
@@ -74,8 +74,12 @@ def make_handler_v3(agent, token):
                                                         d.get("timing"), d.get("note", "")))
                 if u.path == "/api/v3/add_missing":
                     return self._send(200, agent.add_missing(d["tile"], d["obb"], d.get("timing"), d.get("note", "")))
+                if u.path == "/api/v3/add_independent_ref":
+                    return self._send(200, agent.add_independent_ref(d["tile"], d["obb"], d.get("timing"), d.get("note", "")))
+                if u.path == "/api/v3/overlay_event":
+                    return self._send(200, agent.log_overlay_event(d["tile"], bool(d["visible"]), d.get("timing")))
                 if u.path == "/api/v3/complete_tile":
-                    return self._send(200, agent.complete_tile(d["tile"], d.get("timing")))
+                    return self._send(200, agent.complete_tile(d["tile"], d.get("timing"), allow_point_free=bool(d.get("allow_point_free", False))))
                 if u.path == "/api/v3/policy/update":
                     return self._send(200, agent.policy_update(d.get("note", "")))
                 return self._send(404, {"error": "not found"})
@@ -89,10 +93,12 @@ def make_handler_v3(agent, token):
 
 
 def serve_v3(port=8765, bucket="cowc_feedback_pool", round_id="R1", staged_manifest=None, use_sam=True, token=None, workdir=None,
-             block=True, annotator="bridgit", pass_id=None, session_mode=None, eagle_tiles=None, tiles=None, prefetch=True):
+             block=True, annotator="bridgit", pass_id=None, session_mode=None, eagle_tiles=None, tiles=None, prefetch=True,
+             protocol_arm="standard"):
     token = token or secrets.token_urlsafe(24)
     agent = AgentV3(bucket, round_id, staged_manifest=staged_manifest, workdir=workdir, use_sam=use_sam, annotator=annotator,
-                    pass_id=pass_id, session_mode=session_mode, eagle_tiles=eagle_tiles, tiles=tiles, prefetch=prefetch)
+                    pass_id=pass_id, session_mode=session_mode, eagle_tiles=eagle_tiles, tiles=tiles, prefetch=prefetch,
+                    protocol_arm=protocol_arm)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler_v3(agent, token))
     if not block:
         threading.Thread(target=httpd.serve_forever, daemon=True).start()

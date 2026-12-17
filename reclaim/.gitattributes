@@ -28,3 +28,7 @@ manifests/make_canonical_partitions.py -text
 manifests/make_freeze_v3_1.py -text
 reports/live_verification_v3_1.json -text
 reports/figures/gui_v3_dev_locked.png -text
+# RECLAIM v3.2 pre-annotation checks: files whose sha256 is recorded in manifests/reclaim_v3_2_freeze.json
+manifests/make_protocol_arms_v3_2.py -text
+manifests/make_freeze_v3_2.py -text
+tests/test_v3_2_pre_annotation_checks.py -text

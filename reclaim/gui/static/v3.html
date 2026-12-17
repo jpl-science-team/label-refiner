@@ -5,7 +5,8 @@
 <header class="top">
   <div class="title">&#9678; RECLAIM v3 <span class="muted">· human verification</span></div>
   <div class="right"><span id="bucketBadge" class="badge"></span><span id="modeBadge" class="badge"></span>
-    <span id="blindBadge" class="badge warn hidden">BLINDED REFERENCE — agent proposals hidden</span>
+    <span id="armBadge" class="badge hidden"></span>
+    <span id="blindBadge" class="badge warn hidden">BLINDED REFERENCE — point-free initial view · proposals hidden</span>
     <span id="policyBadge" class="badge gray"></span><span id="noAuto" class="badge gray">auto-accept: OFF</span></div>
 </header>
 <div id="canonBanner" class="canon"></div>
@@ -21,7 +22,8 @@
   <section class="center">
     <div class="bar"><b id="tileName"></b><span id="tileProg" class="chip"></span><span id="tileCond" class="chip"></span><span class="sp"></span>
       <label class="small dev"><input type="checkbox" id="showOrig" checked> originals</label>
-      <label class="small dev"><input type="checkbox" id="showProp" checked> proposals</label>
+      <label class="small dev prop-only"><input type="checkbox" id="showProp" checked> proposals</label>
+      <label class="small blind"><input type="checkbox" id="toggleRefPoints"> Show original COWC points (completeness audit)</label>
       <label class="small">zoom <input type="range" id="zoom" min="1" max="5" step="0.5" value="1"></label></div>
     <canvas id="cv" width="800" height="800"></canvas>
     <div class="bar">
@@ -34,17 +36,18 @@
   <aside class="side">
     <h3>Vehicle <span id="vTitle"></span> <span id="vStatus" class="chip"></span></h3>
     <div id="vInfo" class="small muted"></div>
-    <div id="candBox" class="dev"><div class="small"><b>Candidates</b> (ranked by NeuralRankerV3; logistic p shown for reference — never auto-accepted)</div>
+    <div id="candBox" class="dev prop-only"><div class="small"><b>Candidates</b> (ranked by NeuralRankerV3; logistic p shown for reference — never auto-accepted)</div>
       <table id="candTbl" class="ctbl"></table></div>
     <div class="btns dev">
-      <button data-d="approve_candidate" title="A">Approve shown (A)</button>
+      <button data-d="approve_candidate" class="prop-only" title="A">Approve shown (A)</button>
+      <button data-d="reject_candidate" id="rejectCand" class="hidden" title="X">Reject candidate (X)</button>
       <button data-d="keep_original" title="K">Keep original (K)</button>
       <button id="startEdit" title="M">Correct geometry (M)</button>
       <button data-d="mark_duplicate" title="D">Duplicate (D)</button>
       <button data-d="not_vehicle" title="N">Not a vehicle (N)</button>
       <button data-d="quarantine" title="Q">Quarantine (Q)</button></div>
     <div class="btns blind">
-      <button id="startRef" title="R">Draw reference box (R)</button>
+      <button id="startRef" title="R">Draw independent box (R)</button>
       <button data-d="mark_duplicate" title="D">Duplicate dot (D)</button>
       <button data-d="not_vehicle" title="N">Not a vehicle (N)</button>
       <button data-d="uncertain" title="U">Uncertain (U)</button></div>

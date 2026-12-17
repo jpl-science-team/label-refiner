@@ -361,7 +361,17 @@ def test_v3_1_freeze_amendment_matches_code_and_keeps_v3_freeze():
     v3 = ROOT / "manifests/reclaim_v3_freeze.json"
     assert A["amends"]["sha256"] == hashlib.sha256(v3.read_bytes()).hexdigest() == (ROOT / "manifests/reclaim_v3_freeze.sha256").read_text().split()[0]
     assert A["canonical_partition_manifest"]["sha256"] == canon().sha256
-    for f, h in A["code_sha256"].items():
-        assert hashlib.sha256((ROOT / f).read_bytes()).hexdigest() == h, f
+    p32 = ROOT / "manifests/reclaim_v3_2_freeze.json"
+    if p32.exists():
+        A32 = json.loads(p32.read_text())
+        assert hashlib.sha256(p32.read_bytes()).hexdigest() == (ROOT / "manifests/reclaim_v3_2_freeze.sha256").read_text().split()[0]
+        assert A32["amends"]["v3_1_freeze"]["sha256"] == hashlib.sha256(p.read_bytes()).hexdigest()
+        # partitions.py and canonical_partitions.json must remain byte-identical to v3.1
+        assert hashlib.sha256((ROOT / "partitions.py").read_bytes()).hexdigest() == A["code_sha256"]["partitions.py"]
+        for f, h in A32["code_sha256"].items():
+            assert hashlib.sha256((ROOT / f).read_bytes()).hexdigest() == h, f
+    else:
+        for f, h in A["code_sha256"].items():
+            assert hashlib.sha256((ROOT / f).read_bytes()).hexdigest() == h, f
     assert A["dataset_partitions"]["cowc_eval_within_domain"]["source_mosaics"] == WITHIN
     assert A["bucket_partitions"]["cowc_feedback_pool"]["allowed_partitions"] == ["cowc_dev_feedback"]

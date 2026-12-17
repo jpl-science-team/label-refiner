@@ -49,9 +49,36 @@ BUCKET_MODES = {
 SESSION_MODES = ("pilot", "dev_feedback", "blinded_reference", "eagle_verification", "eval_audit")
 BLINDED_MODES = ("blinded_reference",)
 DEV_DECISIONS = ("approve_candidate", "keep_original", "manual_correction", "mark_duplicate", "not_vehicle", "quarantine")
+BINARY_ARM_DECISIONS = ("approve_candidate", "keep_original", "reject_candidate", "mark_duplicate", "not_vehicle", "quarantine")
+CONVENTIONAL_ARM_DECISIONS = ("keep_original", "manual_correction", "mark_duplicate", "not_vehicle", "quarantine")
+PROTOCOL_ARMS = ("standard", "binary_verification", "complete_correction", "conventional_inspection")
 REF_DECISIONS = ("reference_obb", "mark_duplicate", "not_vehicle", "uncertain")
-TILE_DECISIONS = ("add_missing", "complete_tile")
+TILE_DECISIONS = ("add_missing", "add_independent_ref", "complete_tile")
 RENAMED_BUCKETS = {"cowc_reference_heldout_dev_mosaics": "cowc_reference_within_domain"}
+
+
+def classify_baseline_provenance(obj):
+    """Strictly separate unmodified VS Label Refiner outputs, reconstructed placeholders, and RECLAIM bug-fixed outputs."""
+    bs = (obj or {}).get("baseline_source") or ""
+    if bs in ("lr_matched", "lr_unmatched_obb", "sam", "corrected"):
+        return "raw_vs_lr"
+    if bs in ("lr_dropped_placeholder", "fallback"):
+        return "reconstructed_placeholder"
+    return "reclaim_bugfixed"
+
+
+def load_protocol_arms():
+    """Load and hash-verify the disjoint 3-arm timing comparison manifest (v3.2)."""
+    mp = ROOT / "manifests/protocol_arms_v3_2.json"
+    sp = ROOT / "manifests/protocol_arms_v3_2.sha256"
+    want = sp.read_text().strip().split()[0]
+    if PART.sha256_file(mp) != want:
+        raise PART.PartitionError("protocol_arms_v3_2.json hash mismatch")
+    doc = json.loads(mp.read_text())
+    canon = PART.load_canonical()
+    if doc.get("canonical_manifest_sha256") != canon.sha256:
+        raise PART.PartitionError("protocol_arms_v3_2.json canonical hash does not match active canonical_partitions.json")
+    return doc
 
 
 class PolicyLeakError(RuntimeError):
@@ -77,6 +104,7 @@ def _canonical_reason(rec):
 
 def is_trainable(rec):
     return (rec.get("bucket") == "cowc_feedback_pool" and rec.get("session_mode") == "dev_feedback"
+            and rec.get("protocol_arm", "standard") != "conventional_inspection"
             and rec.get("partition") == "cowc_dev_feedback" and rec.get("decision") in SUP.RANKING_DECISIONS
             and _canonical_reason(rec) is None)
 
@@ -130,11 +158,14 @@ def frozen_init_artifact_sha():
 
 class AgentV3:
     def __init__(self, bucket, round_id="R1", staged_manifest=None, workdir=None, use_sam=True, annotator="bridgit",
-                 pass_id=None, session_mode=None, eagle_tiles=None, tiles=None, policy_dir=None, prefetch=False):
+                 pass_id=None, session_mode=None, eagle_tiles=None, tiles=None, policy_dir=None, prefetch=False,
+                 protocol_arm="standard"):
         if bucket in RENAMED_BUCKETS:
             raise ValueError(f"bucket {bucket} was renamed to {RENAMED_BUCKETS[bucket]} in the v3.1 partition lock")
         if bucket not in BUCKET_MODES:
             raise ValueError(f"bucket must be one of {sorted(BUCKET_MODES)}")
+        if protocol_arm not in PROTOCOL_ARMS:
+            raise ValueError(f"protocol_arm must be one of {PROTOCOL_ARMS}")
         self.canon = PART.load_canonical()            # verified (sidecar + pinned hash + referenced manifests) or raises
         if self.canon.bucket(bucket)["mode"] != BUCKET_MODES[bucket]:
             raise PART.PartitionError(f"bucket {bucket}: code mode {BUCKET_MODES[bucket]} != canonical mode {self.canon.bucket(bucket)['mode']}")
@@ -145,6 +176,10 @@ class AgentV3:
             raise BlindedViolation(f"bucket {bucket} is frozen to session mode {forced} (got {session_mode})")
         self.bucket, self.session_mode, self.round_id = bucket, session_mode or forced, round_id
         self.blinded = self.session_mode in BLINDED_MODES
+        if protocol_arm != "standard" and (self.blinded or bucket not in ("cowc_feedback_pool", "pilot_usability")):
+            raise BlindedViolation(f"protocol_arm={protocol_arm} is only allowed on cowc_feedback_pool / pilot_usability (got {bucket})")
+        self.protocol_arm = protocol_arm
+        self.conventional = (protocol_arm == "conventional_inspection")
         self.pass_id = pass_id or ("iaa_repeat" if bucket == "iaa_repeat" else "p1")
         self.annotator = annotator
         self.workdir = Path(workdir or ROOT)
@@ -162,18 +197,26 @@ class AgentV3:
         else:
             self.data_source = "canonical_allocation"
             self.tiles = self._load_tiles(bucket)
+            if protocol_arm != "standard" and bucket == "cowc_feedback_pool":
+                arms_doc = load_protocol_arms()
+                want_names = set(arms_doc["arms"][protocol_arm]["tiles"])
+                self.tiles = {tid: t for tid, t in self.tiles.items() if t["name"] in want_names}
+                if len(self.tiles) != len(want_names):
+                    raise PART.PartitionError(f"protocol_arm {protocol_arm}: expected {len(want_names)} tiles, loaded {len(self.tiles)}")
         for t in self.tiles.values():
             t.setdefault("bucket", bucket)
         self._imgs, self._grads, self._sam, self._adapters = {}, {}, None, {}
         self.cands, self.fcache = {}, {}
-        # feature / candidate cache segregated per bucket (= per partition): cached features can never cross splits
-        self.cache_dir = self.workdir / "gui/session/v3_cache" / bucket; self.cache_dir.mkdir(parents=True, exist_ok=True)
+        # feature / candidate cache segregated per bucket (= per partition); blinded sessions never create or write cache files
+        self.cache_dir = self.workdir / "gui/session/v3_cache" / bucket
+        if not self.blinded and not self.conventional:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.log = FeedbackLog(self.workdir / "logs/v3" / bucket / f"{round_id}__{self.pass_id}.jsonl")
         self.policy_dir = Path(policy_dir or (self.workdir / "agent/policy/v3_versions"))
         self.neural, self.logistic = self._load_policy()
         self._replay()
         self._prefetch_thread = None
-        if prefetch and not self.blinded:
+        if prefetch and not self.blinded and not self.conventional:
             self.start_prefetch()
 
     # ------------------------------------------------------------------ data
@@ -302,6 +345,7 @@ class AgentV3:
 
     def _replay(self):
         self.status, self.added, self.complete = {}, {}, set()
+        self.overlay_shown, self.overlay_ever_shown, self.overlay_toggles = {}, {}, {}
         self.quarantined_skipped = 0
         for r in self.log.records:
             if self.canon.is_quarantined(r):
@@ -310,17 +354,26 @@ class AgentV3:
             self._check_replay_record(r)
             if r["kind"] == "object":
                 self.status[(r["tile_id"], r["obj"])] = r
-            elif r["kind"] == "tile" and r["decision"] == "add_missing":
+            elif r["kind"] == "tile" and r["decision"] in ("add_missing", "add_independent_ref"):
                 self.added.setdefault(r["tile_id"], []).append(r)
             elif r["kind"] == "tile" and r["decision"] == "complete_tile":
                 self.complete.add(r["tile_id"])
+            elif r["kind"] == "event" and r["decision"] in ("point_overlay_shown", "point_overlay_hidden"):
+                tid = r["tile_id"]
+                vis = r["decision"] == "point_overlay_shown"
+                self.overlay_shown[tid] = vis
+                if vis:
+                    self.overlay_ever_shown[tid] = True
+                self.overlay_toggles[tid] = self.overlay_toggles.get(tid, 0) + 1
         for tid, recs in self.added.items():
             if tid in self.tiles:
-                base = [o for o in self.tiles[tid]["objects"] if o.get("point_source") != "human_added"]
+                base = [o for o in self.tiles[tid]["objects"] if o.get("point_source") not in ("human_added", "independent_unanchored")]
                 for r in recs:
                     o = r["final_obb"]
-                    base.append({"point": [o[0], o[1]], "point_source": "human_added", "original_obb": o,
-                                 "baseline_source": "missing_vehicle_added", "added_seq": r["seq"]})
+                    ps = r.get("point_source") or ("independent_unanchored" if r["decision"] == "add_independent_ref" else "human_added")
+                    base.append({"point": [o[0], o[1]], "point_source": ps, "original_obb": o,
+                                 "baseline_source": "independent_reference" if ps == "independent_unanchored" else "missing_vehicle_added",
+                                 "added_seq": r["seq"]})
                     idx = len(base) - 1
                     if (tid, idx) not in self.status:
                         self.status[(tid, idx)] = dict(r, obj=idx, decision="reference_obb" if self.blinded else "manual_correction_added")
@@ -337,6 +390,8 @@ class AgentV3:
     def _ensure_blind_ok(self):
         if self.blinded:
             raise BlindedViolation("blinded reference session: agent candidates, rankings and Label Refiner boxes are hidden")
+        if self.conventional:
+            raise BlindedViolation("conventional inspection baseline: RECLAIM candidates and rankings are hidden")
 
     def _ctx(self, tid, i):
         t = self.tiles[tid]; s = DS[t["ds"]]; objs = t["objects"]
@@ -412,7 +467,7 @@ class AgentV3:
         k = self.oid(tid, i)
         if k in self.fcache:
             return self.fcache[k]
-        if self.blinded:
+        if self.blinded or self.conventional:
             return None
         pk = self.cache_dir / (hashlib.sha1(f"f|{k}|{self.tiles[tid]['objects'][i]['original_obb']}|{self.use_sam}".encode()).hexdigest() + ".pkl")
         if pk.exists():
@@ -446,8 +501,8 @@ class AgentV3:
         if order not in ACQ.STRATEGIES:
             raise ValueError("order must be one of " + ", ".join(ACQ.STRATEGIES))
         with self.lock:
-            if self.blinded:
-                order = "alpha"         # no model information in blinded sessions
+            if self.blinded or self.conventional:
+                order = "alpha"         # no model information in blinded or conventional inspection sessions
             recs = []
             for tid, t in self.tiles.items():
                 for i in self.visible_objects(tid):
@@ -484,37 +539,61 @@ class AgentV3:
                 o = t["objects"][i]; r = self.status.get((tid, i))
                 v = {"obj": i, "point": o["point"], "point_source": o["point_source"],
                      "decision": r["decision"] if r else None, "final_obb": r.get("final_obb") if r else None}
+                if self.blinded and r is not None:
+                    v["annotation_phase"] = r.get("annotation_phase")
+                    v["center_anchored_to_cowc_dot"] = r.get("center_anchored_to_cowc_dot", False)
                 if not self.blinded:
-                    fp = self.fcache.get(self.oid(tid, i))
-                    v.update(original_obb=o["original_obb"], baseline_source=o["baseline_source"], f=None if fp is None else round(fp[0], 3))
-                    c = self.cands.get((self.oid(tid, i), self.neural.version, self.logistic.version))
-                    if c:
-                        v["proposed"] = {"action": c["proposed_action"], "obb": c["obbs"][c["actions"].index(c["proposed_action"])]}
+                    v.update(original_obb=o["original_obb"], baseline_source=o["baseline_source"],
+                             baseline_provenance=classify_baseline_provenance(o))
+                    if not self.conventional:
+                        fp = self.fcache.get(self.oid(tid, i))
+                        v["f"] = None if fp is None else round(fp[0], 3)
+                        c = self.cands.get((self.oid(tid, i), self.neural.version, self.logistic.version))
+                        if c:
+                            v["proposed"] = {"action": c["proposed_action"], "obb": c["obbs"][c["actions"].index(c["proposed_action"])]}
                 objs.append(v)
             wo = [o["obj"] for o in objs if o["decision"] is None]
-            if not self.blinded:
+            if not self.blinded and not self.conventional:
                 wo.sort(key=lambda i: (-(self.fcache.get(self.oid(tid, i), (0.0,))[0]), i))
-            return {"tile_id": tid, "name": t["name"], "ds": t["ds"], "gsd_m": DS[t["ds"]]["gsd_m"], "city": t["city"],
-                    "source_image": t["source_image"], "partition": t["partition"], "bucket": self.bucket,
-                    "session_mode": self.session_mode, "blinded": self.blinded, "objects": objs, "work_order": wo,
-                    "complete": tid in self.complete, "n": len(objs), "decided": sum(o["decision"] is not None for o in objs),
-                    "imaging_condition": self.condition(tid), "policy": None if self.blinded else self.policy_info()}
+            out = {"tile_id": tid, "name": t["name"], "ds": t["ds"], "gsd_m": DS[t["ds"]]["gsd_m"], "city": t["city"],
+                   "source_image": t["source_image"], "partition": t["partition"], "bucket": self.bucket,
+                   "session_mode": self.session_mode, "protocol_arm": self.protocol_arm, "conventional": self.conventional,
+                   "blinded": self.blinded, "objects": objs, "work_order": wo,
+                   "complete": tid in self.complete, "n": len(objs), "decided": sum(o["decision"] is not None for o in objs),
+                   "imaging_condition": self.condition(tid),
+                   "policy": None if (self.blinded or self.conventional) else self.policy_info()}
+            if self.blinded:
+                out.update(point_free_initial=True, overlay_visible=bool(self.overlay_shown.get(tid, False)),
+                           overlay_ever_shown=bool(self.overlay_ever_shown.get(tid, False)),
+                           overlay_toggle_count=int(self.overlay_toggles.get(tid, 0)))
+            return out
 
     # ------------------------------------------------------------------ decisions
     def _base_rec(self, tid, kind, decision, timing):
         t = self.tiles[tid]
+        pol = {"blinded": True} if self.blinded else ({"conventional_inspection": True} if self.conventional else self.policy_info())
         return {"kind": kind, "decision": decision, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tile_id": tid, "tile_name": t["name"],
-                "bucket": self.bucket, "session_mode": self.session_mode, "round_id": self.round_id, "pass_id": self.pass_id,
+                "bucket": self.bucket, "session_mode": self.session_mode, "protocol_arm": self.protocol_arm,
+                "round_id": self.round_id, "pass_id": self.pass_id,
                 "annotator": self.annotator, "partition": t["partition"], "city": t["city"], "source_image": t["source_image"],
                 "imaging_condition": self.condition(tid), "timing": {k: float(v) for k, v in (timing or {}).items()},
-                "policy": self.policy_info() if not self.blinded else {"blinded": True},
+                "policy": pol,
                 "canonical_sha256": self.canon.sha256, "canonical_version": self.canon.version, "data_source": self.data_source}
+
+    def _allowed_decisions(self):
+        if self.blinded:
+            return REF_DECISIONS
+        if self.protocol_arm == "binary_verification":
+            return BINARY_ARM_DECISIONS
+        if self.protocol_arm == "conventional_inspection":
+            return CONVENTIONAL_ARM_DECISIONS
+        return DEV_DECISIONS
 
     def decide(self, tid, i, decision, obb=None, action=None, timing=None, note=""):
         with self.lock:
-            allowed = REF_DECISIONS if self.blinded else DEV_DECISIONS
+            allowed = self._allowed_decisions()
             if decision not in allowed:
-                raise ValueError(f"decision {decision} not allowed in {self.session_mode}; allowed: {allowed}")
+                raise ValueError(f"decision {decision} not allowed in {self.session_mode}/{self.protocol_arm}; allowed: {allowed}")
             if i not in self.visible_objects(tid):
                 raise BlindedViolation("object not visible in this session")
             o = self.tiles[tid]["objects"][i]
@@ -527,9 +606,28 @@ class AgentV3:
                 rec["final_obb"] = canon(obb) if decision == "reference_obb" else None
                 if decision == "reference_obb" and (obb is None or len(obb) != 5):
                     raise ValueError("reference_obb needs obb=[cx,cy,L,W,theta]")
+                ever = bool(self.overlay_ever_shown.get(tid, False))
+                rec["overlay_visible_at_draw"] = bool(self.overlay_shown.get(tid, False))
+                rec["overlay_ever_shown_on_tile"] = ever
+                rec["annotation_phase"] = "post_overlay_audit" if ever else "pre_overlay_independent"
+                rec["center_anchored_to_cowc_dot"] = False
+            elif self.conventional:
+                rec["original_obb"] = o["original_obb"]
+                rec["baseline_source"] = o["baseline_source"]
+                rec["baseline_provenance"] = classify_baseline_provenance(o)
+                if decision == "keep_original":
+                    rec["final_obb"] = o["original_obb"]
+                elif decision == "manual_correction":
+                    if obb is None or len(obb) != 5:
+                        raise ValueError("manual_correction needs the COMPLETE corrected geometry obb=[cx,cy,L,W,theta]")
+                    rec["final_obb"] = canon(obb)
+                else:
+                    rec["final_obb"] = None
+                rec["trainable"] = False
             else:
                 c = self.candidates(tid, i)
                 rec["original_obb"] = o["original_obb"]; rec["baseline_source"] = o["baseline_source"]
+                rec["baseline_provenance"] = classify_baseline_provenance(o)
                 rec["candidates"] = {k: c[k] for k in ("actions", "obbs", "ok", "diag", "x", "scores_neural", "probs_logistic", "scores_stateless",
                                                        "rank_neural", "proposed_action", "logistic_top_action", "f_logistic", "suspected_failure")}
                 if decision == "approve_candidate":
@@ -551,12 +649,61 @@ class AgentV3:
             self.status[(tid, i)] = rec
             return {"seq": rec["seq"], "decision": decision, "trainable": rec.get("trainable", False), "tile": self.tile_view(tid)}
 
+    def log_overlay_event(self, tid, visible, timing=None):
+        """Log when original COWC/EAGLE points are displayed or hidden for completeness auditing in blinded reference mode."""
+        if not self.blinded:
+            raise ValueError("overlay audit events are only valid in blinded_reference mode")
+        with self.lock:
+            if tid not in self.tiles:
+                raise ValueError(f"unknown tile {tid}")
+            vis = bool(visible)
+            n_boxes = sum(1 for (t0, _), r in self.status.items() if t0 == tid and r.get("decision") == "reference_obb")
+            self.overlay_shown[tid] = vis
+            if vis:
+                self.overlay_ever_shown[tid] = True
+            self.overlay_toggles[tid] = self.overlay_toggles.get(tid, 0) + 1
+            rec = self._base_rec(tid, "event", "point_overlay_shown" if vis else "point_overlay_hidden", timing)
+            rec.update(overlay_visible=vis, n_boxes_before_overlay=n_boxes, overlay_toggle_count=self.overlay_toggles[tid])
+            rec = self.log.append(rec)
+            return {"seq": rec["seq"], "decision": rec["decision"], "overlay_visible": vis,
+                    "n_boxes_before_overlay": n_boxes, "tile": self.tile_view(tid)}
+
+    def add_independent_ref(self, tid, obb, timing=None, note=""):
+        """Add an independent reference OBB in blinded mode without anchoring its center to any original COWC dot."""
+        if not self.blinded:
+            raise ValueError("add_independent_ref is only valid in blinded_reference mode")
+        with self.lock:
+            if obb is None or len(obb) != 5:
+                raise ValueError("add_independent_ref needs obb=[cx,cy,L,W,theta]")
+            ever = bool(self.overlay_ever_shown.get(tid, False))
+            rec = self._base_rec(tid, "tile", "add_independent_ref", timing)
+            rec.update(final_obb=canon(obb), point=[float(obb[0]), float(obb[1])],
+                       point_source="independent_unanchored", tag="independent_reference_obb",
+                       overlay_visible_at_draw=bool(self.overlay_shown.get(tid, False)),
+                       overlay_ever_shown_on_tile=ever,
+                       annotation_phase="post_overlay_audit" if ever else "pre_overlay_independent",
+                       center_anchored_to_cowc_dot=False, note=note)
+            rec = self.log.append(rec)
+            self.added.setdefault(tid, []).append(rec)
+            self.tiles[tid]["objects"].append({"point": rec["point"], "point_source": "independent_unanchored",
+                                               "original_obb": rec["final_obb"], "baseline_source": "independent_reference",
+                                               "added_seq": rec["seq"]})
+            i = len(self.tiles[tid]["objects"]) - 1
+            self.status[(tid, i)] = dict(rec, obj=i, decision="reference_obb")
+            return {"seq": rec["seq"], "obj": i, "annotation_phase": rec["annotation_phase"], "tile": self.tile_view(tid)}
+
     def add_missing(self, tid, obb, timing=None, note=""):
         with self.lock:
             if obb is None or len(obb) != 5:
                 raise ValueError("add_missing needs obb=[cx,cy,L,W,theta]")
             rec = self._base_rec(tid, "tile", "add_missing", timing)
             rec.update(final_obb=canon(obb), point=[float(obb[0]), float(obb[1])], point_source="human_added", tag="missing_vehicle_added", note=note)
+            if self.blinded:
+                ever = bool(self.overlay_ever_shown.get(tid, False))
+                rec.update(overlay_visible_at_draw=bool(self.overlay_shown.get(tid, False)),
+                           overlay_ever_shown_on_tile=ever,
+                           annotation_phase="post_overlay_audit" if ever else "pre_overlay_independent",
+                           center_anchored_to_cowc_dot=False)
             rec = self.log.append(rec)
             self.added.setdefault(tid, []).append(rec)
             self.tiles[tid]["objects"].append({"point": rec["point"], "point_source": "human_added", "original_obb": rec["final_obb"],
@@ -566,14 +713,20 @@ class AgentV3:
             self.status[(tid, i)] = dict(rec, obj=i, decision="reference_obb" if self.blinded else "manual_correction_added")
             return {"seq": rec["seq"], "obj": i, "tile": self.tile_view(tid)}
 
-    def complete_tile(self, tid, timing=None):
+    def complete_tile(self, tid, timing=None, allow_point_free=False):
         with self.lock:
             vis = self.visible_objects(tid)
-            left = [i for i in vis if not self._decided(tid, i)]
-            if left:
-                raise ValueError(f"{len(left)} vehicles on this tile have no decision yet: {left[:10]}")
+            indep = [o for o in self.tiles[tid]["objects"] if o.get("point_source") == "independent_unanchored"]
+            if not (self.blinded and allow_point_free and len(indep) > 0):
+                left = [i for i in vis if not self._decided(tid, i)]
+                if left:
+                    raise ValueError(f"{len(left)} vehicles on this tile have no decision yet: {left[:10]}")
             rec = self._base_rec(tid, "tile", "complete_tile", timing)
             rec["n_objects"] = len(vis)
+            if self.blinded:
+                rec["n_independent_boxes"] = len(indep)
+                rec["overlay_ever_shown"] = bool(self.overlay_ever_shown.get(tid, False))
+                rec["overlay_toggle_count"] = int(self.overlay_toggles.get(tid, 0))
             rec = self.log.append(rec); self.complete.add(tid)
             return {"seq": rec["seq"], "tile": self.tile_view(tid)}
 
@@ -597,11 +750,12 @@ class AgentV3:
         by = {}
         for r in recs:
             by[r["decision"]] = by.get(r["decision"], 0) + 1
-        return {"bucket": self.bucket, "session_mode": self.session_mode, "blinded": self.blinded, "round_id": self.round_id,
+        return {"bucket": self.bucket, "session_mode": self.session_mode, "protocol_arm": self.protocol_arm,
+                "conventional": self.conventional, "blinded": self.blinded, "round_id": self.round_id,
                 "pass_id": self.pass_id, "tiles": len(self.tiles), "tiles_complete": len(self.complete), "records": len(recs),
                 "decisions": by, "active_ms_total": sum(r["timing"].get("active_ms", 0) for r in recs),
                 "trainable_records": sum(1 for r in recs if r.get("trainable")), "log": str(self.log.path),
-                "policy": None if self.blinded else self.policy_info(), "canonical": self.canon.banner(self.bucket),
+                "policy": None if (self.blinded or self.conventional) else self.policy_info(), "canonical": self.canon.banner(self.bucket),
                 "data_source": self.data_source, "quarantined_records_skipped": getattr(self, "quarantined_skipped", 0),
                 "tile_partitions": sorted({t["partition"] for t in self.tiles.values()}),
                 "tile_source_mosaics": sorted({t["source_image"] for t in self.tiles.values()})}

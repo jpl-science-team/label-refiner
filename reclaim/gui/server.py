@@ -162,6 +162,8 @@ if __name__ == "__main__":
     ap.add_argument("--pass-id", default=None, help="v3: annotation pass (default p1; iaa_repeat bucket uses iaa_repeat)")
     ap.add_argument("--session-mode", default=None, help="v3: optional; must equal the bucket's frozen mode (or eval_audit for non-blinded buckets)")
     ap.add_argument("--blinded-reference", action="store_true", help="v3: assert that the bucket is a blinded reference bucket")
+    ap.add_argument("--protocol-arm", default="standard", choices=["standard", "binary_verification", "complete_correction", "conventional_inspection"],
+                    help="v3.2: protocol arm on cowc_feedback_pool (standard, binary_verification, complete_correction, conventional_inspection)")
     ap.add_argument("--annotator", default="bridgit")
     a = ap.parse_args()
     if a.bucket:
@@ -170,7 +172,7 @@ if __name__ == "__main__":
         if a.blinded_reference and BUCKET_MODES.get(a.bucket) != "blinded_reference":
             raise SystemExit(f"--blinded-reference given but bucket {a.bucket} is not a blinded reference bucket")
         serve_v3(a.port, a.bucket, a.round_id, None, not a.no_sam, annotator=a.annotator, pass_id=a.pass_id,
-                 session_mode=a.session_mode)
+                 session_mode=a.session_mode, protocol_arm=a.protocol_arm)
         raise SystemExit(0)
     serve(a.port, a.pool, not a.no_sam, diagnose_pool=a.diagnose_pool, dataset_dir=a.lr_output_dir, gsd_cm=a.gsd_cm,
           allow_val=a.allow_val, readonly=a.readonly)

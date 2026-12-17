@@ -1,0 +1,196 @@
+{
+ "version": "v3.2-protocol-arms-1",
+ "seed": 20261217,
+ "canonical_manifest_version": "v3.1-lock-1",
+ "canonical_manifest_sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+ "source_bucket": "cowc_feedback_pool",
+ "source_partition": "cowc_dev_feedback",
+ "disjoint_verified": true,
+ "n_total_tiles": 18,
+ "arm_descriptions": {
+  "binary_verification": "Timed binary verification only (approve_candidate / keep_original / reject_candidate / duplicate / not_vehicle / quarantine); manual OBB geometry editor disabled.",
+  "complete_correction": "Timed complete geometric correction (full RECLAIM dev_feedback workflow with complete OBB editing).",
+  "conventional_inspection": "Timed conventional inspection baseline on raw original VS Label Refiner boxes only (no RECLAIM candidates, no neural/logistic ranking, no proposals)."
+ },
+ "matched_triplets": [
+  {
+   "mosaic": "Toronto_ISPRS_03553",
+   "density_bin": "dense(>=40)",
+   "assignment": {
+    "conventional_inspection": {
+     "tile": "Toronto_ISPRS_03553_patch_3584_4608",
+     "n_dots": 43
+    },
+    "complete_correction": {
+     "tile": "Toronto_ISPRS_03553_patch_4096_4608",
+     "n_dots": 43
+    },
+    "binary_verification": {
+     "tile": "Toronto_ISPRS_03553_patch_4096_6144",
+     "n_dots": 50
+    }
+   }
+  },
+  {
+   "mosaic": "Toronto_ISPRS_03559",
+   "density_bin": "dense(>=40)",
+   "assignment": {
+    "conventional_inspection": {
+     "tile": "Toronto_ISPRS_03559_patch_5632_4608",
+     "n_dots": 45
+    },
+    "complete_correction": {
+     "tile": "Toronto_ISPRS_03559_patch_4608_4096",
+     "n_dots": 49
+    },
+    "binary_verification": {
+     "tile": "Toronto_ISPRS_03559_patch_512_3584",
+     "n_dots": 51
+    }
+   }
+  },
+  {
+   "mosaic": "Toronto_ISPRS_03553",
+   "density_bin": "medium(10-39)",
+   "assignment": {
+    "conventional_inspection": {
+     "tile": "Toronto_ISPRS_03553_patch_6144_8192",
+     "n_dots": 12
+    },
+    "complete_correction": {
+     "tile": "Toronto_ISPRS_03553_patch_0_2560",
+     "n_dots": 13
+    },
+    "binary_verification": {
+     "tile": "Toronto_ISPRS_03553_patch_3072_8192",
+     "n_dots": 13
+    }
+   }
+  },
+  {
+   "mosaic": "Toronto_ISPRS_03559",
+   "density_bin": "medium(10-39)",
+   "assignment": {
+    "binary_verification": {
+     "tile": "Toronto_ISPRS_03559_patch_512_1536",
+     "n_dots": 13
+    },
+    "complete_correction": {
+     "tile": "Toronto_ISPRS_03559_patch_3584_4608",
+     "n_dots": 14
+    },
+    "conventional_inspection": {
+     "tile": "Toronto_ISPRS_03559_patch_4608_6656",
+     "n_dots": 18
+    }
+   }
+  },
+  {
+   "mosaic": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "density_bin": "sparse(<10)",
+   "assignment": {
+    "conventional_inspection": {
+     "tile": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_11264_3072",
+     "n_dots": 2
+    },
+    "binary_verification": {
+     "tile": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_11264_3584",
+     "n_dots": 2
+    },
+    "complete_correction": {
+     "tile": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_13824_1536",
+     "n_dots": 2
+    }
+   }
+  },
+  {
+   "mosaic": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "density_bin": "sparse(<10)",
+   "assignment": {
+    "binary_verification": {
+     "tile": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_7680_512",
+     "n_dots": 1
+    },
+    "conventional_inspection": {
+     "tile": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_8704_512",
+     "n_dots": 1
+    },
+    "complete_correction": {
+     "tile": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_9216_512",
+     "n_dots": 1
+    }
+   }
+  }
+ ],
+ "arms": {
+  "binary_verification": {
+   "n_tiles": 6,
+   "n_vehicles_dots": 130,
+   "mosaics": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+    "Toronto_ISPRS_03553",
+    "Toronto_ISPRS_03559"
+   ],
+   "density_bins": {
+    "sparse(<10)": 2,
+    "medium(10-39)": 2,
+    "dense(>=40)": 2
+   },
+   "tiles": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_11264_3584",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_7680_512",
+    "Toronto_ISPRS_03553_patch_3072_8192",
+    "Toronto_ISPRS_03553_patch_4096_6144",
+    "Toronto_ISPRS_03559_patch_512_1536",
+    "Toronto_ISPRS_03559_patch_512_3584"
+   ]
+  },
+  "complete_correction": {
+   "n_tiles": 6,
+   "n_vehicles_dots": 122,
+   "mosaics": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+    "Toronto_ISPRS_03553",
+    "Toronto_ISPRS_03559"
+   ],
+   "density_bins": {
+    "sparse(<10)": 2,
+    "medium(10-39)": 2,
+    "dense(>=40)": 2
+   },
+   "tiles": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_13824_1536",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_9216_512",
+    "Toronto_ISPRS_03553_patch_0_2560",
+    "Toronto_ISPRS_03553_patch_4096_4608",
+    "Toronto_ISPRS_03559_patch_3584_4608",
+    "Toronto_ISPRS_03559_patch_4608_4096"
+   ]
+  },
+  "conventional_inspection": {
+   "n_tiles": 6,
+   "n_vehicles_dots": 121,
+   "mosaics": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+    "Toronto_ISPRS_03553",
+    "Toronto_ISPRS_03559"
+   ],
+   "density_bins": {
+    "sparse(<10)": 2,
+    "medium(10-39)": 2,
+    "dense(>=40)": 2
+   },
+   "tiles": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_11264_3072",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_8704_512",
+    "Toronto_ISPRS_03553_patch_3584_4608",
+    "Toronto_ISPRS_03553_patch_6144_8192",
+    "Toronto_ISPRS_03559_patch_4608_6656",
+    "Toronto_ISPRS_03559_patch_5632_4608"
+   ]
+  }
+ }
+}
