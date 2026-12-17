@@ -204,7 +204,7 @@ addEventListener("keydown", e => {
   if (e.key === "+" || e.key === "=") return startEdit(T && T.blinded ? "indep_ref" : "add");
   if (e.key === "Tab" && T) { e.preventDefault(); const wo = T.work_order; if (wo.length) select(wo[(wo.indexOf(sel) + 1) % wo.length]); } });
 (async () => { S = await api("/api/v3/session"); $("bucketBadge").textContent = S.bucket + " · " + S.round_id + "/" + S.pass_id; $("modeBadge").textContent = S.session_mode;
-  if (S.protocol_arm && S.protocol_arm !== "standard") { $("armBadge").textContent = "arm: " + S.protocol_arm; $("armBadge").classList.remove("hidden"); }
+  if (S.protocol_arm && S.protocol_arm !== "standard") { $("armBadge").textContent = "arm: " + S.protocol_arm + (S.arm_half ? " (half " + S.arm_half + ", session " + S.session_order_index + "/6, frozen v3_init)" : " (frozen v3_init)"); $("armBadge").classList.remove("hidden"); }
   const C0 = S.canonical; $("canonBanner").textContent = "CANONICAL PARTITION: " + C0.canonical_partition + "  ·  allowed source mosaics: " + C0.allowed_source_mosaics.join(", ")
     + "  ·  loaded: " + S.tile_source_mosaics.join(", ") + "  ·  manifest " + C0.manifest_version + " sha256 " + C0.sha256_short + "  ·  policy training: " + (C0.policy_training ? "YES" : "NO") + (C0.formal_analysis ? "" : "  ·  EXCLUDED FROM FORMAL ANALYSIS");
   document.querySelectorAll(".dev").forEach(x => x.classList.toggle("hidden", S.blinded)); document.querySelectorAll(".blind").forEach(x => x.classList.toggle("hidden", !S.blinded));
@@ -218,4 +218,4 @@ addEventListener("keydown", e => {
     : (S.conventional ? "Conventional inspection baseline (raw VS Label Refiner boxes, no RECLAIM ranking): K keep original · M correct geometry · D duplicate · N not a vehicle · Q quarantine · + add missed vehicle · Tab next"
       : (S.protocol_arm === "binary_verification" ? "Binary verification arm (geometry editing disabled): A approve shown · X reject candidate · K keep original · D duplicate · N not a vehicle · Q quarantine · Tab next"
         : "A approve the shown (white) candidate · click a row to show an alternative · K keep original · M correct geometry · D duplicate · N not a vehicle · Q quarantine · + add missed vehicle · Tab next"));
-  $("sessInfo").textContent = S.records + " records · log " + S.log; await loadQueue(); if (tiles.length) openTile(tiles[0].tile_id); })();
+  $("sessInfo").textContent = S.records + " records" + (S.excluded_protocol_arm_tiles ? " · " + S.excluded_protocol_arm_tiles + " arm tiles excluded" : "") + " · log " + S.log; await loadQueue(); if (tiles.length) openTile(tiles[0].tile_id); })();

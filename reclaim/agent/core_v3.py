@@ -104,7 +104,7 @@ def _canonical_reason(rec):
 
 def is_trainable(rec):
     return (rec.get("bucket") == "cowc_feedback_pool" and rec.get("session_mode") == "dev_feedback"
-            and rec.get("protocol_arm", "standard") != "conventional_inspection"
+            and rec.get("protocol_arm", "standard") not in ("conventional_inspection", "binary_verification")
             and rec.get("partition") == "cowc_dev_feedback" and rec.get("decision") in SUP.RANKING_DECISIONS
             and _canonical_reason(rec) is None)
 
@@ -159,13 +159,18 @@ def frozen_init_artifact_sha():
 class AgentV3:
     def __init__(self, bucket, round_id="R1", staged_manifest=None, workdir=None, use_sam=True, annotator="bridgit",
                  pass_id=None, session_mode=None, eagle_tiles=None, tiles=None, policy_dir=None, prefetch=False,
-                 protocol_arm="standard"):
+                 protocol_arm="standard", arm_half=None):
         if bucket in RENAMED_BUCKETS:
             raise ValueError(f"bucket {bucket} was renamed to {RENAMED_BUCKETS[bucket]} in the v3.1 partition lock")
         if bucket not in BUCKET_MODES:
             raise ValueError(f"bucket must be one of {sorted(BUCKET_MODES)}")
         if protocol_arm not in PROTOCOL_ARMS:
             raise ValueError(f"protocol_arm must be one of {PROTOCOL_ARMS}")
+        if arm_half is not None:
+            if protocol_arm == "standard":
+                raise ValueError("arm_half is only valid when protocol_arm != 'standard'")
+            if arm_half not in (1, 2):
+                raise ValueError("arm_half must be 1 or 2")
         self.canon = PART.load_canonical()            # verified (sidecar + pinned hash + referenced manifests) or raises
         if self.canon.bucket(bucket)["mode"] != BUCKET_MODES[bucket]:
             raise PART.PartitionError(f"bucket {bucket}: code mode {BUCKET_MODES[bucket]} != canonical mode {self.canon.bucket(bucket)['mode']}")
@@ -179,8 +184,13 @@ class AgentV3:
         if protocol_arm != "standard" and (self.blinded or bucket not in ("cowc_feedback_pool", "pilot_usability")):
             raise BlindedViolation(f"protocol_arm={protocol_arm} is only allowed on cowc_feedback_pool / pilot_usability (got {bucket})")
         self.protocol_arm = protocol_arm
+        self.arm_half = arm_half
+        self.session_order_index = None
+        self.excluded_protocol_arm_tiles = 0
         self.conventional = (protocol_arm == "conventional_inspection")
         self.pass_id = pass_id or ("iaa_repeat" if bucket == "iaa_repeat" else "p1")
+        if bucket == "iaa_repeat" and self.pass_id == "p1":
+            raise ValueError("iaa_repeat must never use pass_id='p1' (isolated from original pass-1 reference annotations)")
         self.annotator = annotator
         self.workdir = Path(workdir or ROOT)
         self.use_sam = use_sam
@@ -197,12 +207,25 @@ class AgentV3:
         else:
             self.data_source = "canonical_allocation"
             self.tiles = self._load_tiles(bucket)
-            if protocol_arm != "standard" and bucket == "cowc_feedback_pool":
+            if bucket == "cowc_feedback_pool":
                 arms_doc = load_protocol_arms()
-                want_names = set(arms_doc["arms"][protocol_arm]["tiles"])
-                self.tiles = {tid: t for tid, t in self.tiles.items() if t["name"] in want_names}
-                if len(self.tiles) != len(want_names):
-                    raise PART.PartitionError(f"protocol_arm {protocol_arm}: expected {len(want_names)} tiles, loaded {len(self.tiles)}")
+                all_arm_names = {n for a in arms_doc["arms"].values() for n in a["tiles"]}
+                if protocol_arm == "standard":
+                    # Automatically exclude the 18 randomized protocol-arm tiles so the main feedback session
+                    # never unintentionally asks the annotator to re-annotate them (leaving 77 non-overlapping tiles).
+                    before = len(self.tiles)
+                    self.tiles = {tid: t for tid, t in self.tiles.items() if t["name"] not in all_arm_names}
+                    self.excluded_protocol_arm_tiles = before - len(self.tiles)
+                else:
+                    if arm_half in (1, 2):
+                        want_names = set(arms_doc["arms"][protocol_arm][f"half_{arm_half}_tiles"])
+                        sched = [s for s in arms_doc["counterbalancing"]["schedule"] if s["arm"] == protocol_arm and s["half"] == arm_half]
+                        self.session_order_index = sched[0]["session_order_index"] if sched else None
+                    else:
+                        want_names = set(arms_doc["arms"][protocol_arm]["tiles"])
+                    self.tiles = {tid: t for tid, t in self.tiles.items() if t["name"] in want_names}
+                    if len(self.tiles) != len(want_names):
+                        raise PART.PartitionError(f"protocol_arm {protocol_arm}: expected {len(want_names)} tiles, loaded {len(self.tiles)}")
         for t in self.tiles.values():
             t.setdefault("bucket", bucket)
         self._imgs, self._grads, self._sam, self._adapters = {}, {}, None, {}
@@ -211,7 +234,10 @@ class AgentV3:
         self.cache_dir = self.workdir / "gui/session/v3_cache" / bucket
         if not self.blinded and not self.conventional:
             self.cache_dir.mkdir(parents=True, exist_ok=True)
-        self.log = FeedbackLog(self.workdir / "logs/v3" / bucket / f"{round_id}__{self.pass_id}.jsonl")
+        log_path = self.workdir / "logs/v3" / bucket / f"{round_id}__{self.pass_id}.jsonl"
+        if bucket == "iaa_repeat" and log_path.parent.name != "iaa_repeat":
+            raise PART.PartitionError("iaa_repeat log must live strictly under logs/v3/iaa_repeat/")
+        self.log = FeedbackLog(log_path)
         self.policy_dir = Path(policy_dir or (self.workdir / "agent/policy/v3_versions"))
         self.neural, self.logistic = self._load_policy()
         self._replay()
@@ -302,9 +328,11 @@ class AgentV3:
     # ------------------------------------------------------------------ policy
     def _load_policy(self):
         """Load the evaluated ranker and VERIFY it: v3_init must match the frozen artifact hashes; a v3_rN update must
-        match the hashes in its immutable meta file. Anything else fails closed."""
+        match the hashes in its immutable meta file. All 3 timed experimental protocol arms ALWAYS pin frozen v3_init
+        (ignoring ACTIVE.json) so no intervening learning updates can confound arm comparisons."""
         act = self.policy_dir / "ACTIVE.json"
-        if act.exists():
+        force_frozen_init = (self.protocol_arm != "standard")
+        if act.exists() and not force_frozen_init:
             a = json.loads(act.read_text())
             meta = json.loads((self.policy_dir / f"{a['version']}_meta.json").read_text())
             np_, lp = self.policy_dir / a["neural"], self.policy_dir / a["logistic"]
@@ -316,6 +344,7 @@ class AgentV3:
             if PART.sha256_file(np_) != fz["v3_init_neural.pt"] or PART.sha256_file(lp) != fz["v3_init_logistic.json"]:
                 raise PART.PartitionError("v3_init artifacts do not match the frozen hashes in reclaim_v3_freeze.json")
         self.policy_sha256 = {"neural": PART.sha256_file(np_), "logistic": PART.sha256_file(lp)}
+        self.frozen_policy_sha256 = self.policy_sha256["neural"] if force_frozen_init else None
         nr, lg = NeuralRankerV3.load(np_), FeatureMatchedLogistic.load(lp)
         if type(nr) is not NeuralRankerV3 or nr.has_quality_head:
             raise PART.PartitionError("live ranker must be NeuralRankerV3 without an auxiliary quality head")
@@ -574,6 +603,8 @@ class AgentV3:
         pol = {"blinded": True} if self.blinded else ({"conventional_inspection": True} if self.conventional else self.policy_info())
         return {"kind": kind, "decision": decision, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tile_id": tid, "tile_name": t["name"],
                 "bucket": self.bucket, "session_mode": self.session_mode, "protocol_arm": self.protocol_arm,
+                "arm_half": self.arm_half, "session_order_index": self.session_order_index,
+                "frozen_policy_sha256": self.frozen_policy_sha256,
                 "round_id": self.round_id, "pass_id": self.pass_id,
                 "annotator": self.annotator, "partition": t["partition"], "city": t["city"], "source_image": t["source_image"],
                 "imaging_condition": self.condition(tid), "timing": {k: float(v) for k, v in (timing or {}).items()},
@@ -623,6 +654,7 @@ class AgentV3:
                     rec["final_obb"] = canon(obb)
                 else:
                     rec["final_obb"] = None
+                rec["supervision_type"] = "conventional_baseline"
                 rec["trainable"] = False
             else:
                 c = self.candidates(tid, i)
@@ -644,6 +676,7 @@ class AgentV3:
                     rec["final_obb"] = canon(obb)
                 else:
                     rec["final_obb"] = None
+                rec["supervision_type"] = "partial_binary_only" if self.protocol_arm == "binary_verification" else "complete_correction"
                 rec["trainable"] = is_trainable(rec)
             rec = self.log.append(rec)
             self.status[(tid, i)] = rec
@@ -751,6 +784,9 @@ class AgentV3:
         for r in recs:
             by[r["decision"]] = by.get(r["decision"], 0) + 1
         return {"bucket": self.bucket, "session_mode": self.session_mode, "protocol_arm": self.protocol_arm,
+                "arm_half": self.arm_half, "session_order_index": self.session_order_index,
+                "frozen_policy_sha256": self.frozen_policy_sha256,
+                "excluded_protocol_arm_tiles": self.excluded_protocol_arm_tiles,
                 "conventional": self.conventional, "blinded": self.blinded, "round_id": self.round_id,
                 "pass_id": self.pass_id, "tiles": len(self.tiles), "tiles_complete": len(self.complete), "records": len(recs),
                 "decisions": by, "active_ms_total": sum(r["timing"].get("active_ms", 0) for r in recs),
@@ -762,6 +798,8 @@ class AgentV3:
 
     # ------------------------------------------------------------------ operational policy update (dev feedback only)
     def policy_update(self, note=""):
+        if self.protocol_arm != "standard":
+            raise PolicyLeakError(f"policy updates are blocked during timed experimental protocol arm {self.protocol_arm!r} (all 3 arms must stay on frozen v3_init)")
         if self.blinded or self.bucket != "cowc_feedback_pool" or not self.canon.bucket(self.bucket)["policy_training"]:
             raise PolicyLeakError(f"policy updates are only allowed from cowc_feedback_pool dev_feedback sessions (this: {self.bucket}/{self.session_mode})")
         with self.lock:

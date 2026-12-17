@@ -28,20 +28,29 @@ A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_reference_with
 A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket eagle_blinded_agreement --round R1 --blinded-reference --port 8804
 ```
 
-### Step 5 — Randomized Timed Protocol Arms on Disjoint `cowc_feedback_pool` Triplets (18 tiles total, 6 per arm)
-Run the three disjoint matched-triplet arms in separate sessions to measure pure human-effort timing without confounding:
+### Step 5 — Randomized Timed Protocol Arms: ABCCBA Counterbalanced 2-Half Schedule (18 tiles total, 3 tiles/session, frozen `v3_init`)
+All 6 sessions pin frozen `v3_init` (no intervening policy updates; `POST /api/v3/policy/update` returns `HTTP 403`). Every arm has exact mean serial position `3.5/6` and balanced dense/medium/sparse strata:
 ```powershell
-# Arm A: Conventional inspection baseline (raw VS boxes only, no RECLAIM candidates/ranking; 6 tiles, 121 dots)
-A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_feedback_pool --round ARM_CONV --protocol-arm conventional_inspection --port 8805
+# [1/6] Half 1 — Binary verification (3 tiles, 65 dots; geometry editor disabled)
+A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_feedback_pool --round ARM_H1_1_BINA --protocol-arm binary_verification --arm-half 1 --port 8805
 
-# Arm B: Binary verification only (geometry editor disabled; 6 tiles, 130 dots)
-A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_feedback_pool --round ARM_BIN --protocol-arm binary_verification --port 8806
+# [2/6] Half 1 — Complete geometric correction (3 tiles, 58 dots)
+A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_feedback_pool --round ARM_H1_2_COMP --protocol-arm complete_correction --arm-half 1 --port 8806
 
-# Arm C: Complete geometric correction (full RECLAIM OBB editing; 6 tiles, 122 dots)
-A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_feedback_pool --round ARM_CORR --protocol-arm complete_correction --port 8807
+# [3/6] Half 1 — Conventional inspection baseline (3 tiles, 57 dots; raw VS boxes only, no RECLAIM ranking)
+A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_feedback_pool --round ARM_H1_3_CONV --protocol-arm conventional_inspection --arm-half 1 --port 8807
+
+# [4/6] Half 2 — Conventional inspection baseline (3 tiles, 64 dots)
+A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_feedback_pool --round ARM_H2_4_CONV --protocol-arm conventional_inspection --arm-half 2 --port 8807
+
+# [5/6] Half 2 — Complete geometric correction (3 tiles, 64 dots)
+A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_feedback_pool --round ARM_H2_5_COMP --protocol-arm complete_correction --arm-half 2 --port 8806
+
+# [6/6] Half 2 — Binary verification (3 tiles, 65 dots)
+A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_feedback_pool --round ARM_H2_6_BINA --protocol-arm binary_verification --arm-half 2 --port 8805
 ```
 
-### Step 6 — Main COWC Dev Feedback Rounds (95-tile `cowc_feedback_pool` on Toronto 03553/03559 + Selwyn RIGHT 0001/0003)
+### Step 6 — Main COWC Dev Feedback Rounds (77 remaining non-overlapping `cowc_feedback_pool` tiles; the 18 protocol-arm tiles are automatically excluded)
 ```powershell
 A:\miniforge3\envs\reclaim\python.exe gui\server.py --bucket cowc_feedback_pool --round R1 --port 8808
 ```

@@ -72,13 +72,28 @@ def load_dev(logdir):
     for r in sorted(latest.values(), key=lambda r: (r["ts"], r["seq"])):
         if canon.is_quarantined(r):
             continue                      # preserved verbatim in the log, never trained on
+        if r.get("protocol_arm", "standard") in ("conventional_inspection", "binary_verification"):
+            continue                      # partial binary & conventional inspection arm logs never enter full-vector training
         if r["decision"] in SUP.RANKING_DECISIONS:
             assert_trainable(r); dev.append(r)
     return dev
 
 
+def load_protocol_arm_logs(logdir):
+    """Load the 3 timed experimental protocol arms separately by protocol_arm (never mixed into full-vector dev)."""
+    by_arm = {"binary_verification": [], "complete_correction": [], "conventional_inspection": []}
+    for p in sorted(glob.glob(str(Path(logdir) / "cowc_feedback_pool" / "*.jsonl"))):
+        for r in read_log(p):
+            arm = r.get("protocol_arm")
+            if arm in by_arm:
+                by_arm[arm].append(r)
+    return by_arm
+
+
 def load_reference(logdir, bucket, pass_id="p1"):
     """-> {tile_id: {"objects": {obj: obb|None(excluded)}, "added": [obb], "complete": bool, meta}}"""
+    if bucket == "iaa_repeat" and pass_id == "p1":
+        raise ValueError("iaa_repeat is a repeat pass and must be loaded with pass_id='iaa_repeat', never 'p1'")
     import partitions as PART
     canon = PART.load_canonical()
     allowed = canon.bucket(bucket)["allowed_partitions"]
@@ -88,13 +103,13 @@ def load_reference(logdir, bucket, pass_id="p1"):
             if canon.is_quarantined(r):
                 continue
             part = canon.partition_of(r["source_image"])
-            if part not in allowed or r["partition"] != part or r["bucket"] != bucket:
-                raise PART.PartitionViolation(f"{p} seq={r.get('seq')}: {r['source_image']} ({part}) does not belong to reference bucket {bucket}")
+            if part not in allowed or r["partition"] != part or r["bucket"] != bucket or r.get("pass_id") != pass_id:
+                raise PART.PartitionViolation(f"{p} seq={r.get('seq')}: {r['source_image']} ({part}) does not belong to reference bucket {bucket}/{pass_id}")
             t = out.setdefault(r["tile_id"], {"objects": {}, "added": [], "complete": False, "city": r["city"], "source_image": r["source_image"],
                                               "imaging_condition": r["imaging_condition"], "partition": r["partition"]})
             if r["kind"] == "object":
                 t["objects"][r["obj"]] = r["final_obb"] if r["decision"] == "reference_obb" else None
-            elif r["kind"] == "tile" and r["decision"] == "add_missing":
+            elif r["kind"] == "tile" and r["decision"] in ("add_missing", "add_independent_ref"):
                 t["added"].append(r["final_obb"])
             elif r["kind"] == "tile" and r["decision"] == "complete_tile":
                 t["complete"] = True

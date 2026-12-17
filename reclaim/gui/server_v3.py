@@ -94,11 +94,11 @@ def make_handler_v3(agent, token):
 
 def serve_v3(port=8765, bucket="cowc_feedback_pool", round_id="R1", staged_manifest=None, use_sam=True, token=None, workdir=None,
              block=True, annotator="bridgit", pass_id=None, session_mode=None, eagle_tiles=None, tiles=None, prefetch=True,
-             protocol_arm="standard"):
+             protocol_arm="standard", arm_half=None):
     token = token or secrets.token_urlsafe(24)
     agent = AgentV3(bucket, round_id, staged_manifest=staged_manifest, workdir=workdir, use_sam=use_sam, annotator=annotator,
                     pass_id=pass_id, session_mode=session_mode, eagle_tiles=eagle_tiles, tiles=tiles, prefetch=prefetch,
-                    protocol_arm=protocol_arm)
+                    protocol_arm=protocol_arm, arm_half=arm_half)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler_v3(agent, token))
     if not block:
         threading.Thread(target=httpd.serve_forever, daemon=True).start()

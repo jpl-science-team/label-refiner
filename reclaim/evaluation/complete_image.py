@@ -196,3 +196,39 @@ def detector_polygon_ap_suite(preds_by_img, refs_by_img):
         "iou_definition": "exact Shapely polygon rotated IoU (no ProbIoU)",
         "ap_definition": "VOC all-point interpolation, all GT in denominator, greedy conf-descending matching",
     }
+
+
+def point_level_completeness_metrics(pred_obbs, cowc_dots, gate_px=22.5):
+    """Objective point-level completeness/coverage/missing/duplicate audit against ground-truth COWC dots.
+
+    Strictly independent of human approval labels (approve_candidate / keep_original are NEVER treated as proof
+    of geometric correctness; geometric quality requires independent reference OBBs via complete_image_metrics).
+    """
+    from scipy.optimize import linear_sum_assignment
+    preds = list(pred_obbs)
+    dots = list(cowc_dots)
+    if not preds or not dots:
+        return {
+            "n_pred": len(preds), "n_dots": len(dots), "matched": 0,
+            "missing_dots": len(dots), "unmatched_preds": len(preds), "duplicate_preds": 0,
+            "point_coverage": (1.0 if not dots else 0.0), "missing_rate": (0.0 if not dots else 1.0),
+        }
+    D = np.array([[float(np.hypot(p[0] - d[0], p[1] - d[1])) for d in dots] for p in preds], dtype=np.float64)
+    ri, ci = linear_sum_assignment(D)
+    pairs = [(i, j, float(D[i, j])) for i, j in zip(ri, ci) if D[i, j] <= gate_px]
+    mp = {i for i, _, _ in pairs}
+    mj = {j for _, j, _ in pairs}
+    up = [i for i in range(len(preds)) if i not in mp]
+    dup = sum(1 for i in up if any(D[i, j] <= gate_px for j in mj))
+    return {
+        "n_pred": len(preds),
+        "n_dots": len(dots),
+        "matched": len(pairs),
+        "missing_dots": len(dots) - len(pairs),
+        "unmatched_preds": len(up),
+        "duplicate_preds": dup,
+        "point_coverage": len(pairs) / len(dots),
+        "missing_rate": (len(dots) - len(pairs)) / len(dots),
+        "duplicate_rate": dup / len(preds),
+        "gate_px": float(gate_px),
+    }

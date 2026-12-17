@@ -114,7 +114,7 @@ def test_1_heldout_mosaics_cannot_enter_feedback_mode(tmp_path):
     assert r.returncode == 2 and "unrecognized arguments" in r.stderr
     # the REAL canonical feedback session loads exactly the 95 frozen tiles, all from the 4 dev mosaics
     a = AgentV3("cowc_feedback_pool", "R1", workdir=tmp_path / "real", use_sam=False)
-    assert a.data_source == "canonical_allocation" and len(a.tiles) == 95
+    assert a.data_source == "canonical_allocation" and len(a.tiles) == 77 and a.excluded_protocol_arm_tiles == 18
     assert {t["source_image"] for t in a.tiles.values()} == set(DEV)
     assert {t["partition"] for t in a.tiles.values()} == {"cowc_dev_feedback"}
     assert not any(LEFT4 in t or "03747" in t or "Utah" in t for t in a.tiles)
@@ -341,7 +341,7 @@ def test_7_live_gui_uses_the_evaluated_neural_ranker(tmp_path):
         assert s["policy"]["neural_sha256"] == fz["v3_init_neural.pt"] == hashlib.sha256((ROOT / "agent/policy/v3/v3_init_neural.pt").read_bytes()).hexdigest()
         assert s["canonical"]["sha256"] == P.CANONICAL_SHA256 and s["data_source"] == "canonical_allocation"
         t = get(p, "/api/v3/tiles", tok)["tiles"]
-        assert len(t) == 95 and {r["source_image"] for r in t} == set(DEV) and {r["partition"] for r in t} == {"cowc_dev_feedback"}
+        assert len(t) == 77 and s["excluded_protocol_arm_tiles"] == 18 and {r["source_image"] for r in t} == set(DEV) and {r["partition"] for r in t} == {"cowc_dev_feedback"}
     finally:
         h.shutdown(); h.server_close()
     # a swapped / tampered active policy fails closed

@@ -282,3 +282,134 @@ def test_check_9_candidate_generation_and_caches_cannot_expose_reference_geometr
     b.tiles[tid]["reference"] = [[999.0, 999.0, 100.0, 50.0, 1.234]]
     out2, x2, s2 = b._object_features(tid, 0, ACTION_LIST)
     assert out1 == out2 and x1 == x2 and s1 == s2
+
+
+# ------------------------------------------------------------------ Pre-pilot [t657u] Check 1: 18-tile exclusion & record handling
+def test_prepilot_1_standard_session_excludes_18_arm_tiles_and_isolates_partial_conventional(tmp_path):
+    from agent.core_v3 import AgentV3, load_protocol_arms
+    import experiments.v3.eval_human_rounds as E
+
+    arms = load_protocol_arms()
+    arm_names = {n for a in arms["arms"].values() for n in a["tiles"]}
+    assert len(arm_names) == 18
+
+    # Standard session on canonical cowc_feedback_pool excludes the 18 arm tiles -> 77 non-overlapping tiles
+    std = AgentV3("cowc_feedback_pool", "R1", workdir=tmp_path / "wd_std", use_sam=False)
+    assert len(std.tiles) == 77 and std.excluded_protocol_arm_tiles == 18
+    assert arm_names.isdisjoint({t["name"] for t in std.tiles.values()})
+
+    # Partial binary and conventional inspection records are tagged non-trainable and skipped by load_dev()
+    wd = tmp_path / "wd_mix"
+    t_bin = synth_tiles(tmp_path, [("cowc15__Toronto_ISPRS_03553_patch_0_0", "Toronto_ISPRS", "Toronto_ISPRS_03553", "cowc_dev_feedback", 2)])
+    ab = AgentV3("cowc_feedback_pool", "ARM_H1_1_BINA", workdir=wd, use_sam=False, tiles=t_bin, protocol_arm="binary_verification", arm_half=1)
+    tid_b = sorted(ab.tiles)[0]
+    rb = ab.decide(tid_b, 0, "approve_candidate", timing={"active_ms": 1000})
+    assert rb["trainable"] is False and ab.log.records[-1]["supervision_type"] == "partial_binary_only"
+
+    t_conv = synth_tiles(tmp_path, [("cowc15__Toronto_ISPRS_03559_patch_0_0", "Toronto_ISPRS", "Toronto_ISPRS_03559", "cowc_dev_feedback", 2)])
+    ac = AgentV3("cowc_feedback_pool", "ARM_H1_3_CONV", workdir=wd, use_sam=False, tiles=t_conv, protocol_arm="conventional_inspection", arm_half=1)
+    tid_c = sorted(ac.tiles)[0]
+    rc = ac.decide(tid_c, 0, "keep_original", timing={"active_ms": 1500})
+    assert rc["trainable"] is False and ac.log.records[-1]["supervision_type"] == "conventional_baseline"
+
+    t_std = synth_tiles(tmp_path, [("cowc15__Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_0_0", "Selwyn_LINZ", "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001", "cowc_dev_feedback", 2)])
+    astd = AgentV3("cowc_feedback_pool", "R1", workdir=wd, use_sam=False, tiles=t_std, protocol_arm="standard")
+    tid_s = sorted(astd.tiles)[0]
+    rs = astd.decide(tid_s, 0, "manual_correction", obb=[40, 50, 30, 12, 0.0], timing={"active_ms": 6000})
+    assert rs["trainable"] is True and astd.log.records[-1]["supervision_type"] == "complete_correction"
+
+    dev = E.load_dev(wd / "logs/v3")
+    assert len(dev) == 1 and dev[0]["protocol_arm"] == "standard"
+    by_arm = E.load_protocol_arm_logs(wd / "logs/v3")
+    assert len(by_arm["binary_verification"]) == 1 and len(by_arm["conventional_inspection"]) == 1
+
+
+# ------------------------------------------------------------------ Pre-pilot [t657u] Check 2: frozen v3_init, 403 policy update, ABCCBA, independent metrics
+def test_prepilot_2_frozen_policy_blocked_updates_abccba_and_independent_metrics(tmp_path):
+    from agent.core_v3 import AgentV3, PolicyLeakError, frozen_init_artifact_sha, load_protocol_arms
+    from evaluation.complete_image import point_level_completeness_metrics
+    from gui.server_v3 import serve_v3
+
+    # First create an updated ACTIVE.json policy v3_r1 in wd
+    wd = tmp_path / "wd_pol"
+    t_dev = synth_tiles(tmp_path, [("cowc15__Toronto_ISPRS_03553_patch_0_0", "Toronto_ISPRS", "Toronto_ISPRS_03553", "cowc_dev_feedback", 3)])
+    astd = AgentV3("cowc_feedback_pool", "R1", workdir=wd, use_sam=False, tiles=t_dev)
+    tid = sorted(astd.tiles)[0]
+    astd.decide(tid, 0, "keep_original", timing={"active_ms": 1000})
+    meta = astd.policy_update("smoke update")
+    assert meta["version"] == "v3_r1" and (wd / "agent/policy/v3_versions/ACTIVE.json").exists()
+
+    # All 3 timed arms MUST ignore ACTIVE.json, pin frozen v3_init, and return HTTP 403 on POST /api/v3/policy/update
+    v3_init_sha = frozen_init_artifact_sha()["v3_init_neural.pt"]
+    for arm in ("binary_verification", "complete_correction", "conventional_inspection"):
+        port = _port()
+        httpd, ag, tok = serve_v3(port, "cowc_feedback_pool", f"ARM_{arm[:4]}", use_sam=False, workdir=wd,
+                                  block=False, prefetch=False, protocol_arm=arm, arm_half=1)
+        try:
+            assert ag.neural.version == "v3_init"
+            assert ag.frozen_policy_sha256 == v3_init_sha
+            assert len(ag.tiles) == 3  # Half 1 has exactly 3 tiles
+            assert ag.session_order_index in (1, 2, 3)
+            with pytest.raises(PolicyLeakError):
+                ag.policy_update("forbidden during arm")
+            with pytest.raises(urllib.error.HTTPError) as e:
+                _call(port, "/api/v3/policy/update", tok, {"note": "forbidden"})
+            assert e.value.code == 403
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    # Verify ABCCBA counterbalanced schedule: 6 sessions, mean serial position 3.5 for every arm, disjoint halves
+    arms = load_protocol_arms()
+    sched = arms["counterbalancing"]["schedule"]
+    assert len(sched) == 6
+    for arm in ("binary_verification", "complete_correction", "conventional_inspection"):
+        pos = [s["session_order_index"] for s in sched if s["arm"] == arm]
+        assert len(pos) == 2 and abs(sum(pos) / 2.0 - 3.5) < 1e-9
+        h1, h2 = set(arms["arms"][arm]["half_1_tiles"]), set(arms["arms"][arm]["half_2_tiles"])
+        assert len(h1) == 3 and len(h2) == 3 and h1.isdisjoint(h2)
+
+    # Objective point-level completeness audit against COWC dots (independent of human approvals)
+    pm = point_level_completeness_metrics(
+        [[10, 10, 30, 12, 0], [12, 11, 30, 12, 0], [100, 100, 30, 12, 0]],
+        [[10, 10], [100, 100], [200, 200]],
+    )
+    assert pm["matched"] == 2 and pm["missing_dots"] == 1 and pm["duplicate_preds"] == 1
+
+
+# ------------------------------------------------------------------ Pre-pilot [t657u] Check 3: iaa_repeat isolation
+def test_prepilot_3_iaa_repeat_is_isolated_and_cannot_overwrite_reference(tmp_path):
+    from agent.core_v3 import AgentV3
+    import experiments.v3.eval_human_rounds as E
+
+    wd = tmp_path / "wd_iaa"
+    utah_tid = "cowc15__Utah_AGRC_12TVL180140_patch_0_0"
+    t1 = synth_tiles(tmp_path, [(utah_tid, "Utah_AGRC", "Utah_AGRC_12TVL180140", "cowc_eval_cross_domain", 2)])
+
+    # Original Pass-1 reference annotation
+    ref = AgentV3("cowc_reference_utah", "R1", workdir=wd, use_sam=False, tiles=t1)
+    ref.add_independent_ref(utah_tid, [40.0, 50.0, 30.0, 12.0, 0.0], timing={"active_ms": 4000})
+    ref.complete_tile(utah_tid, timing={"active_ms": 100}, allow_point_free=True)
+    orig_log = wd / "logs/v3/cowc_reference_utah/R1__p1.jsonl"
+    orig_sha_before = hashlib.sha256(orig_log.read_bytes()).hexdigest()
+
+    # iaa_repeat forbids pass_id='p1'
+    with pytest.raises(ValueError):
+        AgentV3("iaa_repeat", "IAA1", workdir=wd, use_sam=False, pass_id="p1",
+                tiles=synth_tiles(tmp_path, [(utah_tid, "Utah_AGRC", "Utah_AGRC_12TVL180140", "cowc_eval_cross_domain", 2)]))
+
+    # Annotate the exact SAME tile_id in iaa_repeat with completely different coordinates
+    iaa = AgentV3("iaa_repeat", "IAA1", workdir=wd, use_sam=False,
+                  tiles=synth_tiles(tmp_path, [(utah_tid, "Utah_AGRC", "Utah_AGRC_12TVL180140", "cowc_eval_cross_domain", 2)]))
+    assert iaa.log.path.parent.name == "iaa_repeat" and iaa.pass_id == "iaa_repeat"
+    iaa.add_independent_ref(utah_tid, [99.0, 99.0, 28.0, 11.0, 0.5], timing={"active_ms": 4100})
+    iaa.complete_tile(utah_tid, timing={"active_ms": 100}, allow_point_free=True)
+
+    # Original reference log is BYTE-IDENTICAL after iaa_repeat
+    assert hashlib.sha256(orig_log.read_bytes()).hexdigest() == orig_sha_before
+
+    # load_reference for cowc_reference_utah returns strictly Pass-1 boxes and never merges iaa_repeat
+    loaded = E.load_reference(wd / "logs/v3", "cowc_reference_utah", pass_id="p1")
+    assert len(loaded[utah_tid]["added"]) == 1 and loaded[utah_tid]["added"][0][0] == 40.0
+    with pytest.raises(ValueError):
+        E.load_reference(wd / "logs/v3", "iaa_repeat", pass_id="p1")
