@@ -1,0 +1,11 @@
+# RECLAIM v3: byte-exact files whose sha256 is recorded in manifests/reclaim_v3_freeze.json
+# (keep LF on Windows checkouts so hashes verify identically on every OS)
+manifests/*.json -text
+manifests/*.sha256 -text
+agent/policy/neural_ranker_v3.py -text
+agent/core_v3.py -text
+agent/verification/acquisition_v3.py -text
+agent/learning/supervision_v3.py -text
+evaluation/complete_image.py -text
+experiments/v3/eval_human_rounds.py -text
+staging/stage_cowc_v3.py -text
