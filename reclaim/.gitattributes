@@ -24,3 +24,7 @@ experiments/v3/export_detector_lists.py -text
 tests/test_v3_1_partition_lock.py -text
 reports/partition_audit_v3_1.json -text
 quarantine/** -text
+manifests/make_canonical_partitions.py -text
+manifests/make_freeze_v3_1.py -text
+reports/live_verification_v3_1.json -text
+reports/figures/gui_v3_dev_locked.png -text

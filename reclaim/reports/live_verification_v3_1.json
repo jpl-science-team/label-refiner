@@ -1,0 +1,309 @@
+{
+ "created": "2026-12-17 16:29:44 -0500",
+ "canonical_sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+ "machine": "MosaGaming",
+ "buckets": {
+  "pilot_usability": {
+   "bucket": "pilot_usability",
+   "startup_console": [
+    "[RECLAIM v3] bucket=pilot_usability mode=pilot blinded=False round=VERIFY0 pass=p1 tiles=8 log=A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\pilot_usability\\VERIFY0__p1.jsonl policy={'neural': 'v3_init', 'logistic': 'v3_init_logistic', 'auto_accept': False, 'neural_has_quality_head': False, 'neural_class': 'NeuralRankerV3', 'neural_sha256': '50a2b791555a5643fc32901f8ce0f6ca7cc8876b5e5c01c8b62613b4e39f0ec6'}",
+    "[RECLAIM v3] canonical partition manifest v3.1-lock-1 sha256=faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12 partition=pilot_excluded loaded source mosaics=['Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001', 'Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003', 'Toronto_ISPRS_03553', 'Toronto_ISPRS_03559'] quarantined_skipped=0"
+   ],
+   "session_mode": "pilot",
+   "blinded": false,
+   "data_source": "canonical_allocation",
+   "canonical_sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+   "canonical_version": "v3.1-lock-1",
+   "banner_partition": "pilot_excluded",
+   "n_tiles_loaded": 8,
+   "n_tiles_canonical": 8,
+   "tile_names_equal_canonical": true,
+   "loaded_source_mosaics": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+    "Toronto_ISPRS_03553",
+    "Toronto_ISPRS_03559"
+   ],
+   "all_sources_allowed": true,
+   "loaded_partitions": [
+    "pilot_excluded"
+   ],
+   "every_tile_resolves_to_allowed_partition": true,
+   "forbidden_hits": [],
+   "first_tile": {
+    "name": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_17920_3584",
+    "partition": "pilot_excluded",
+    "source_image": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+    "n_objects": 1
+   },
+   "policy": {
+    "neural": "v3_init",
+    "logistic": "v3_init_logistic",
+    "auto_accept": false,
+    "neural_has_quality_head": false,
+    "neural_class": "NeuralRankerV3",
+    "neural_sha256": "50a2b791555a5643fc32901f8ce0f6ca7cc8876b5e5c01c8b62613b4e39f0ec6"
+   },
+   "records": 0,
+   "quarantined_skipped": 0,
+   "log": "A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\pilot_usability\\VERIFY0__p1.jsonl"
+  },
+  "cowc_reference_utah": {
+   "bucket": "cowc_reference_utah",
+   "startup_console": [
+    "[RECLAIM v3] bucket=cowc_reference_utah mode=blinded_reference blinded=True round=VERIFY0 pass=p1 tiles=54 log=A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\cowc_reference_utah\\VERIFY0__p1.jsonl policy=None",
+    "[RECLAIM v3] canonical partition manifest v3.1-lock-1 sha256=faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12 partition=cowc_eval_cross_domain loaded source mosaics=['Utah_AGRC_12TVK220980-CROP', 'Utah_AGRC_12TVL120100-CROP', 'Utah_AGRC_12TVL160640-CROP', 'Utah_AGRC_12TVL160660-CROP', 'Utah_AGRC_12TVL180140', 'Utah_AGRC_12TVL200180', 'Utah_AGRC_12TVL220180-CROP', 'Utah_AGRC_12TVL220360-CROP', 'Utah_AGRC_12TVL240120'] quarantined_skipped=0"
+   ],
+   "session_mode": "blinded_reference",
+   "blinded": true,
+   "data_source": "canonical_allocation",
+   "canonical_sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+   "canonical_version": "v3.1-lock-1",
+   "banner_partition": "cowc_eval_cross_domain",
+   "n_tiles_loaded": 54,
+   "n_tiles_canonical": 54,
+   "tile_names_equal_canonical": true,
+   "loaded_source_mosaics": [
+    "Utah_AGRC_12TVK220980-CROP",
+    "Utah_AGRC_12TVL120100-CROP",
+    "Utah_AGRC_12TVL160640-CROP",
+    "Utah_AGRC_12TVL160660-CROP",
+    "Utah_AGRC_12TVL180140",
+    "Utah_AGRC_12TVL200180",
+    "Utah_AGRC_12TVL220180-CROP",
+    "Utah_AGRC_12TVL220360-CROP",
+    "Utah_AGRC_12TVL240120"
+   ],
+   "all_sources_allowed": true,
+   "loaded_partitions": [
+    "cowc_eval_cross_domain"
+   ],
+   "every_tile_resolves_to_allowed_partition": true,
+   "forbidden_hits": null,
+   "first_tile": {
+    "name": "Utah_AGRC_12TVK220980-CROP_patch_1536_6144",
+    "partition": "cowc_eval_cross_domain",
+    "source_image": "Utah_AGRC_12TVK220980-CROP",
+    "n_objects": 26
+   },
+   "policy": null,
+   "records": 0,
+   "quarantined_skipped": 0,
+   "log": "A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\cowc_reference_utah\\VERIFY0__p1.jsonl"
+  },
+  "cowc_reference_within_domain": {
+   "bucket": "cowc_reference_within_domain",
+   "startup_console": [
+    "[RECLAIM v3] bucket=cowc_reference_within_domain mode=blinded_reference blinded=True round=VERIFY0 pass=p1 tiles=20 log=A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\cowc_reference_within_domain\\VERIFY0__p1.jsonl policy=None",
+    "[RECLAIM v3] canonical partition manifest v3.1-lock-1 sha256=faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12 partition=cowc_eval_within_domain loaded source mosaics=['Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004', 'Toronto_ISPRS_03747'] quarantined_skipped=0"
+   ],
+   "session_mode": "blinded_reference",
+   "blinded": true,
+   "data_source": "canonical_allocation",
+   "canonical_sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+   "canonical_version": "v3.1-lock-1",
+   "banner_partition": "cowc_eval_within_domain",
+   "n_tiles_loaded": 20,
+   "n_tiles_canonical": 20,
+   "tile_names_equal_canonical": true,
+   "loaded_source_mosaics": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+    "Toronto_ISPRS_03747"
+   ],
+   "all_sources_allowed": true,
+   "loaded_partitions": [
+    "cowc_eval_within_domain"
+   ],
+   "every_tile_resolves_to_allowed_partition": true,
+   "forbidden_hits": null,
+   "first_tile": {
+    "name": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_0_3584",
+    "partition": "cowc_eval_within_domain",
+    "source_image": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+    "n_objects": 1
+   },
+   "policy": null,
+   "records": 0,
+   "quarantined_skipped": 0,
+   "log": "A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\cowc_reference_within_domain\\VERIFY0__p1.jsonl"
+  },
+  "iaa_repeat": {
+   "bucket": "iaa_repeat",
+   "startup_console": [
+    "[RECLAIM v3] bucket=iaa_repeat mode=blinded_reference blinded=True round=VERIFY0 pass=iaa_repeat tiles=12 log=A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\iaa_repeat\\VERIFY0__iaa_repeat.jsonl policy=None",
+    "[RECLAIM v3] canonical partition manifest v3.1-lock-1 sha256=faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12 partition=cowc_eval_within_domain+cowc_eval_cross_domain loaded source mosaics=['Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004', 'Utah_AGRC_12TVL120100-CROP', 'Utah_AGRC_12TVL160660-CROP', 'Utah_AGRC_12TVL180140', 'Utah_AGRC_12TVL220180-CROP', 'Utah_AGRC_12TVL220360-CROP', 'Utah_AGRC_12TVL240120'] quarantined_skipped=0"
+   ],
+   "session_mode": "blinded_reference",
+   "blinded": true,
+   "data_source": "canonical_allocation",
+   "canonical_sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+   "canonical_version": "v3.1-lock-1",
+   "banner_partition": "cowc_eval_within_domain+cowc_eval_cross_domain",
+   "n_tiles_loaded": 12,
+   "n_tiles_canonical": 12,
+   "tile_names_equal_canonical": true,
+   "loaded_source_mosaics": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+    "Utah_AGRC_12TVL120100-CROP",
+    "Utah_AGRC_12TVL160660-CROP",
+    "Utah_AGRC_12TVL180140",
+    "Utah_AGRC_12TVL220180-CROP",
+    "Utah_AGRC_12TVL220360-CROP",
+    "Utah_AGRC_12TVL240120"
+   ],
+   "all_sources_allowed": true,
+   "loaded_partitions": [
+    "cowc_eval_cross_domain",
+    "cowc_eval_within_domain"
+   ],
+   "every_tile_resolves_to_allowed_partition": true,
+   "forbidden_hits": null,
+   "first_tile": {
+    "name": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_10752_8192",
+    "partition": "cowc_eval_within_domain",
+    "source_image": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+    "n_objects": 1
+   },
+   "policy": null,
+   "records": 0,
+   "quarantined_skipped": 0,
+   "log": "A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\iaa_repeat\\VERIFY0__iaa_repeat.jsonl"
+  },
+  "eagle_blinded_agreement": {
+   "bucket": "eagle_blinded_agreement",
+   "startup_console": [
+    "[RECLAIM v3] bucket=eagle_blinded_agreement mode=blinded_reference blinded=True round=VERIFY0 pass=p1 tiles=6 log=A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\eagle_blinded_agreement\\VERIFY0__p1.jsonl policy=None",
+    "[RECLAIM v3] canonical partition manifest v3.1-lock-1 sha256=faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12 partition=eagle_authorized_dev loaded source mosaics=['2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg', '2012-04-26-Muenchen-Tunnel_4K0G0080.JPG', '2012-04-26-Muenchen-Tunnel_4K0G0100.JPG'] quarantined_skipped=0"
+   ],
+   "session_mode": "blinded_reference",
+   "blinded": true,
+   "data_source": "canonical_allocation",
+   "canonical_sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+   "canonical_version": "v3.1-lock-1",
+   "banner_partition": "eagle_authorized_dev",
+   "n_tiles_loaded": 6,
+   "n_tiles_canonical": 6,
+   "tile_names_equal_canonical": true,
+   "loaded_source_mosaics": [
+    "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+    "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+    "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG"
+   ],
+   "all_sources_allowed": true,
+   "loaded_partitions": [
+    "eagle_authorized_dev"
+   ],
+   "every_tile_resolves_to_allowed_partition": true,
+   "forbidden_hits": null,
+   "first_tile": {
+    "name": "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__2048_1024",
+    "partition": "eagle_authorized_dev",
+    "source_image": "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+    "n_objects": 9
+   },
+   "policy": null,
+   "records": 0,
+   "quarantined_skipped": 0,
+   "log": "A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\eagle_blinded_agreement\\VERIFY0__p1.jsonl"
+  },
+  "eagle_human_verification": {
+   "bucket": "eagle_human_verification",
+   "startup_console": [
+    "[RECLAIM v3] bucket=eagle_human_verification mode=eagle_verification blinded=False round=VERIFY0 pass=p1 tiles=5 log=A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\eagle_human_verification\\VERIFY0__p1.jsonl policy={'neural': 'v3_init', 'logistic': 'v3_init_logistic', 'auto_accept': False, 'neural_has_quality_head': False, 'neural_class': 'NeuralRankerV3', 'neural_sha256': '50a2b791555a5643fc32901f8ce0f6ca7cc8876b5e5c01c8b62613b4e39f0ec6'}",
+    "[RECLAIM v3] canonical partition manifest v3.1-lock-1 sha256=faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12 partition=eagle_authorized_dev loaded source mosaics=['2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg', '2012-04-26-Muenchen-Tunnel_4K0G0080.JPG', '2012-04-26-Muenchen-Tunnel_4K0G0100.JPG'] quarantined_skipped=0"
+   ],
+   "session_mode": "eagle_verification",
+   "blinded": false,
+   "data_source": "canonical_allocation",
+   "canonical_sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+   "canonical_version": "v3.1-lock-1",
+   "banner_partition": "eagle_authorized_dev",
+   "n_tiles_loaded": 5,
+   "n_tiles_canonical": 5,
+   "tile_names_equal_canonical": true,
+   "loaded_source_mosaics": [
+    "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+    "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+    "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG"
+   ],
+   "all_sources_allowed": true,
+   "loaded_partitions": [
+    "eagle_authorized_dev"
+   ],
+   "every_tile_resolves_to_allowed_partition": true,
+   "forbidden_hits": null,
+   "first_tile": {
+    "name": "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__512_1024",
+    "partition": "eagle_authorized_dev",
+    "source_image": "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+    "n_objects": 5
+   },
+   "policy": {
+    "neural": "v3_init",
+    "logistic": "v3_init_logistic",
+    "auto_accept": false,
+    "neural_has_quality_head": false,
+    "neural_class": "NeuralRankerV3",
+    "neural_sha256": "50a2b791555a5643fc32901f8ce0f6ca7cc8876b5e5c01c8b62613b4e39f0ec6"
+   },
+   "records": 0,
+   "quarantined_skipped": 0,
+   "log": "A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\eagle_human_verification\\VERIFY0__p1.jsonl"
+  },
+  "cowc_feedback_pool": {
+   "bucket": "cowc_feedback_pool",
+   "startup_console": [
+    "[RECLAIM v3] bucket=cowc_feedback_pool mode=dev_feedback blinded=False round=VERIFY0 pass=p1 tiles=95 log=A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\cowc_feedback_pool\\VERIFY0__p1.jsonl policy={'neural': 'v3_init', 'logistic': 'v3_init_logistic', 'auto_accept': False, 'neural_has_quality_head': False, 'neural_class': 'NeuralRankerV3', 'neural_sha256': '50a2b791555a5643fc32901f8ce0f6ca7cc8876b5e5c01c8b62613b4e39f0ec6'}",
+    "[RECLAIM v3] canonical partition manifest v3.1-lock-1 sha256=faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12 partition=cowc_dev_feedback loaded source mosaics=['Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001', 'Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003', 'Toronto_ISPRS_03553', 'Toronto_ISPRS_03559'] quarantined_skipped=0"
+   ],
+   "session_mode": "dev_feedback",
+   "blinded": false,
+   "data_source": "canonical_allocation",
+   "canonical_sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+   "canonical_version": "v3.1-lock-1",
+   "banner_partition": "cowc_dev_feedback",
+   "n_tiles_loaded": 95,
+   "n_tiles_canonical": 95,
+   "tile_names_equal_canonical": true,
+   "loaded_source_mosaics": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+    "Toronto_ISPRS_03553",
+    "Toronto_ISPRS_03559"
+   ],
+   "all_sources_allowed": true,
+   "loaded_partitions": [
+    "cowc_dev_feedback"
+   ],
+   "every_tile_resolves_to_allowed_partition": true,
+   "forbidden_hits": [],
+   "first_tile": {
+    "name": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_11264_3072",
+    "partition": "cowc_dev_feedback",
+    "source_image": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+    "n_objects": 2
+   },
+   "policy": {
+    "neural": "v3_init",
+    "logistic": "v3_init_logistic",
+    "auto_accept": false,
+    "neural_has_quality_head": false,
+    "neural_class": "NeuralRankerV3",
+    "neural_sha256": "50a2b791555a5643fc32901f8ce0f6ca7cc8876b5e5c01c8b62613b4e39f0ec6"
+   },
+   "records": 0,
+   "quarantined_skipped": 0,
+   "log": "A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\logs\\v3\\cowc_feedback_pool\\VERIFY0__p1.jsonl",
+   "prewarm_first_vehicle_s": 81.7,
+   "first_vehicle_proposed_action": "sam_negative_flanks"
+  }
+ },
+ "old_bucket_name_refused": {
+  "returncode": 1,
+  "tail": "ValueError: bucket cowc_reference_heldout_dev_mosaics was renamed to cowc_reference_within_domain in the v3.1 partition lock"
+ },
+ "staged_manifest_flag_refused": {
+  "returncode": 2,
+  "tail": "server.py: error: unrecognized arguments: --staged-manifest x.json"
+ }
+}
