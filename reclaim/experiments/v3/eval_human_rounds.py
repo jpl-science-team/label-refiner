@@ -45,7 +45,7 @@ RULES = {"Shadow inclusion": "shadow_exclusion_refit", "Segmentation leakage": "
          "Intensity clipping": "lr_two_pass@gamma_correction", "Low local contrast": "lr_two_pass@clahe",
          "Dense crowding": "sam_negative_flanks", "Orientation error": "sam_alt_axis_points",
          "Width/length underestimation": "size_prior_clamp", "None suspected": "keep_original"}
-REF_BUCKETS = ("cowc_reference_utah", "cowc_reference_heldout_dev_mosaics")
+REF_BUCKETS = ("cowc_reference_utah", "cowc_reference_within_domain")
 
 
 def read_log(path):
@@ -66,8 +66,12 @@ def load_dev(logdir):
         recs += read_log(p)
     latest = latest_object_records(recs)
     from agent.core_v3 import assert_trainable
+    import partitions as PART
+    canon = PART.load_canonical()
     dev = []
     for r in sorted(latest.values(), key=lambda r: (r["ts"], r["seq"])):
+        if canon.is_quarantined(r):
+            continue                      # preserved verbatim in the log, never trained on
         if r["decision"] in SUP.RANKING_DECISIONS:
             assert_trainable(r); dev.append(r)
     return dev
@@ -75,9 +79,17 @@ def load_dev(logdir):
 
 def load_reference(logdir, bucket, pass_id="p1"):
     """-> {tile_id: {"objects": {obj: obb|None(excluded)}, "added": [obb], "complete": bool, meta}}"""
+    import partitions as PART
+    canon = PART.load_canonical()
+    allowed = canon.bucket(bucket)["allowed_partitions"]
     out = {}
     for p in sorted(glob.glob(str(Path(logdir) / bucket / f"*__{pass_id}.jsonl"))):
         for r in read_log(p):
+            if canon.is_quarantined(r):
+                continue
+            part = canon.partition_of(r["source_image"])
+            if part not in allowed or r["partition"] != part or r["bucket"] != bucket:
+                raise PART.PartitionViolation(f"{p} seq={r.get('seq')}: {r['source_image']} ({part}) does not belong to reference bucket {bucket}")
             t = out.setdefault(r["tile_id"], {"objects": {}, "added": [], "complete": False, "city": r["city"], "source_image": r["source_image"],
                                               "imaging_condition": r["imaging_condition"], "partition": r["partition"]})
             if r["kind"] == "object":
@@ -288,10 +300,10 @@ def acquisition_replay(dev, lg0, quick=False):
     return out
 
 
-def build_eval_candidates(bucket, logdir, out, use_sam=True, staged_manifest=None):
+def build_eval_candidates(bucket, logdir, out, use_sam=True):
     from agent.core_v3 import AgentV3
     refs = load_reference(logdir, bucket)
-    ag = AgentV3(bucket, "EVAL_CANDIDATES", staged_manifest=staged_manifest, use_sam=use_sam, pass_id="eval_candidates_never_shown")
+    ag = AgentV3(bucket, "EVAL_CANDIDATES", use_sam=use_sam, pass_id="eval_candidates_never_shown")   # canonical tiles only
     evc = {}
     for tid, m in refs.items():
         if not m["complete"]:
@@ -317,13 +329,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--logdir", default=str(ROOT / "logs/v3"))
     ap.add_argument("--build-eval-candidates", action="store_true"); ap.add_argument("--bucket", default="cowc_reference_utah")
-    ap.add_argument("--no-sam", action="store_true"); ap.add_argument("--staged-manifest", default=None)
+    ap.add_argument("--no-sam", action="store_true")
     ap.add_argument("--eval-buckets", nargs="+", default=list(REF_BUCKETS))
     ap.add_argument("--out", default=str(ROOT / "experiments/results_v3/human_rounds.json")); ap.add_argument("--quick", action="store_true")
     a = ap.parse_args()
     cache = ROOT / "experiments/cache"; cache.mkdir(parents=True, exist_ok=True)
     if a.build_eval_candidates:
-        return build_eval_candidates(a.bucket, a.logdir, cache / f"eval_candidates_v3_{a.bucket}.pkl", not a.no_sam, a.staged_manifest)
+        return build_eval_candidates(a.bucket, a.logdir, cache / f"eval_candidates_v3_{a.bucket}.pkl", not a.no_sam)
     dev = load_dev(a.logdir)
     result = {"FEEDBACK_KIND": "REAL human feedback (COWC)", "generated": time.strftime("%Y-%m-%d %H:%M:%S %z"), "per_eval_bucket": {}}
     for b in a.eval_buckets:

@@ -1,8 +1,71 @@
-# RECLAIM v3 — Methodology Freeze (pre-annotation)
+# RECLAIM v3 — Methodology Freeze (pre-annotation; v3.1 partition lock)
 
 Frozen on 2026-12-17, before any real human annotation. The machine-readable freeze is `reclaim/manifests/reclaim_v3_freeze.json` (sha256 in `reclaim_v3_freeze.sha256`). It records code hashes, so any later change to v3 code shows up as a mismatch.
 v1/v2 results, scripts, manifests, caches and negative findings are preserved unchanged; a unit test checks `git diff` on them.
 Scope limits: no new simulated EAGLE experiments, no detector training, and no sealed images opened.
+
+## 0. v3.1 partition lock (2026-12-17, authorized [t655u]) — supersedes the v3 partition definitions
+**Why:** v3 defined the COWC dev partition by city ("Toronto + Selwyn", no mosaic list). The box smoke-test manifest built by `staging/sample_manifest_v3.py` used that city rule, so a Selwyn LEFT 0004 tile landed in `cowc_feedback_pool`. That manifest is behind the earlier GUI screenshot (`reports/figures/gui_v3_dev.png`). The frozen campaign manifest itself was always correct, and no real human feedback exists anywhere. The partitions are now locked per source mosaic in one canonical manifest.
+
+- **Canonical manifest:** `reclaim/manifests/canonical_partitions.json`, version `v3.1-lock-1`, sha256 `faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12`. The hash is pinned in `reclaim/partitions.py`.
+- **Freeze amendment:** `reclaim/manifests/reclaim_v3_1_freeze.json`, sha256 `a16be4a76de752a26382ea876662f6b03d30bd068be95221f138bc9697cb1be9`. The v3 freeze is kept byte-exact (`3ab34392…6883`). Only partitions, the renamed bucket and code hashes are superseded.
+- **Referenced manifests (verified on every load):**
+  - `cowc_v3_staged_manifest.json` `3e1f27a1ba218366957e1b607b45412498c452dafd097aa50666564d36e821d0`
+  - `reclaim_v3_freeze.json` `3ab3439261c18f8297fee802d82367ea58aeed6529fdf009ea7f7e338b606883`
+  - `pools_v1.json`, `pools_v2.json`
+  - `reports/partition_audit_v3_1.json`
+- **Methodology unchanged:** ablations a–f, E0–E5, feedback budgets, H1–H6, detector controls and the resolution study are all unchanged.
+
+| Partition | Source mosaics | Tiles all / lattice | Vehicles (lattice dots) |
+|---|---|---|---|
+| cowc_dev_feedback | Toronto 03553, 03559; Selwyn RIGHT 0001, 0003 | 2425 / 622 | 5977 |
+| cowc_eval_within_domain | Toronto 03747; Selwyn LEFT 0004 | 2102 / 539 | 4706 |
+| cowc_eval_cross_domain | all 9 Utah mosaics | 5187 / 1343 | 19562 |
+| cowc_detector_dev_val | Vaihingen (val split) | 1331 / 333 | 2832 |
+| sealed_final_eval | Potsdam, Columbus, reserved EAGLE final test (excl. MUC_region) | not inspected | not inspected |
+| eagle_authorized_dev | 3 MUC_region images (already accessed) | 3 images | 462 expert OBBs |
+| eagle_pending_authorization | dev_calibration 57 / dev_validation 24 images | not loadable | 53384 / 4147 |
+
+"Tiles all" uses a 256 px stride (50% overlap). "Lattice" means non-overlapping 512 px tiles. Vehicle counts are the original COWC dots on lattice tiles, recounted from the files on MosaGaming.
+
+| Campaign bucket | Partition | Tiles | Vehicles |
+|---|---|---|---|
+| pilot_usability (excluded) | dev mosaics → pilot_excluded | 8 | 160 |
+| cowc_feedback_pool | cowc_dev_feedback | 95 | 961 |
+| cowc_reference_within_domain | cowc_eval_within_domain | 20 | 362 |
+| cowc_reference_utah | cowc_eval_cross_domain | 54 | 1356 |
+| iaa_repeat (2nd pass) | within + cross reference | 12 | 217 |
+| eagle_human_verification | eagle_authorized_dev | 5 | 77 |
+| eagle_blinded_agreement | eagle_authorized_dev | 6 | 58 |
+
+**Audit on MosaGaming** (`reports/partition_audit_v3_1.json`):
+- **Inventory and hashes:** all 9,714 training tiles were recounted. All 15 mosaics match the staged manifest, with 0 label-hash mismatches.
+- **Duplicates:** 0 exact duplicate images and 0 near-duplicate lattice tiles across mosaics.
+- **Geographic overlap:** none found.
+  - Method: ORB + RANSAC on 1/4-scale mosaics.
+  - Same-city pairs reached at most 43 inliers. The flag threshold is 193; same-mosaic positive controls reached at least 969.
+- **Allocation:**
+  - 0 non-lattice or overlapping allocated tiles.
+  - Object ids are unique.
+  - The 12 iaa_repeat tiles are a subset of the reference tiles.
+- **Vaihingen:** 0 duplicates with the training split.
+
+**Enforcement** (`partitions.py`, the only gate):
+- **Partition resolution:**
+  - Partitions are resolved from the source mosaic in any identifier.
+  - Degraded or resampled derivatives inherit their source's partition.
+  - Unknown or conflicting sources fail closed.
+- **Blocked loads:**
+  - Sealed data raises `SealedAccessError`.
+  - EAGLE images still awaiting approval raise `PendingAuthorizationError`.
+- **No overrides:**
+  - There is no `--staged-manifest`, environment variable or query-parameter override.
+  - A tampered manifest or sidecar fails its hash check.
+- **Applies to everything:**
+  - GUI sessions, log replay, the per-bucket feature cache, policy refits and the legacy procedural memory.
+  - The evaluation harness and detector list exports (`experiments/v3/export_detector_lists.py`).
+- **GUI banner:** shows the canonical partition, allowed and loaded mosaics, manifest version and short hash.
+- **Quarantine:** `reclaim/quarantine/QUARANTINE_MANIFEST.json` (sha256 `35e3e5ad…4c23`). It preserves the 4 synthetic smoke-test records byte-exact, and they are never replayed or trained on.
 
 ## 1. COWC inventory (authorized training cities only)
 Source: `manifests/cowc_v3_staged_manifest.json` (images referenced in place on A:, per-tile sha256).
@@ -12,21 +75,21 @@ Source: `manifests/cowc_v3_staged_manifest.json` (images referenced in place on 
 
 | Mosaic (role) | Tiles / non-overlap | Dots = est. vehicles (non-overlap) |
 |---|---|---|
-| Selwyn LEFT 0004 (held-out ref) | 1032 / 265 | 4110 (1033) |
+| Selwyn LEFT 0004 (within-domain eval) | 1032 / 265 | 4110 (1033) |
 | Selwyn RIGHT 0001 (feedback) | 87 / 22 | 168 (41) |
 | Selwyn RIGHT 0003 (feedback) | 235 / 57 | 450 (119) |
 | Toronto 03553 (feedback) | 970 / 252 | 8584 (2193) |
 | Toronto 03559 (feedback) | 1133 / 291 | 13980 (3624) |
-| Toronto 03747 (held-out ref) | 1070 / 274 | 14586 (3673) |
-| Utah 12TVK220980-CROP (Utah ref) | 488 / 133 | 2308 (709) |
-| Utah 12TVL120100-CROP (Utah ref) | 80 / 18 | 228 (59) |
-| Utah 12TVL160640-CROP (Utah ref) | 284 / 78 | 11274 (2857) |
-| Utah 12TVL160660-CROP (Utah ref) | 213 / 60 | 1956 (515) |
-| Utah 12TVL180140 (Utah ref) | 557 / 134 | 3080 (802) |
-| Utah 12TVL200180 (Utah ref) | 414 / 115 | 2889 (748) |
-| Utah 12TVL220180-CROP (Utah ref) | 174 / 46 | 584 (149) |
-| Utah 12TVL220360-CROP (Utah ref) | 584 / 145 | 2122 (535) |
-| Utah 12TVL240120 (Utah ref) | 2393 / 614 | 51505 (13188) |
+| Toronto 03747 (within-domain eval) | 1070 / 274 | 14586 (3673) |
+| Utah 12TVK220980-CROP (cross-domain eval) | 488 / 133 | 2308 (709) |
+| Utah 12TVL120100-CROP (cross-domain eval) | 80 / 18 | 228 (59) |
+| Utah 12TVL160640-CROP (cross-domain eval) | 284 / 78 | 11274 (2857) |
+| Utah 12TVL160660-CROP (cross-domain eval) | 213 / 60 | 1956 (515) |
+| Utah 12TVL180140 (cross-domain eval) | 557 / 134 | 3080 (802) |
+| Utah 12TVL200180 (cross-domain eval) | 414 / 115 | 2889 (748) |
+| Utah 12TVL220180-CROP (cross-domain eval) | 174 / 46 | 584 (149) |
+| Utah 12TVL220360-CROP (cross-domain eval) | 584 / 145 | 2122 (535) |
+| Utah 12TVL240120 (cross-domain eval) | 2393 / 614 | 51505 (13188) |
 | **Selwyn_LINZ total (3 mosaics)** | 1354 / 344 | 4728 (1193) |
 | **Toronto_ISPRS total (3 mosaics)** | 3173 / 817 | 37150 (9490) |
 | **Utah_AGRC total (9 mosaics)** | 5187 / 1343 | 75946 (19562) |
@@ -43,16 +106,16 @@ Source: `manifests/cowc_v3_staged_manifest.json` (images referenced in place on 
 | pilot_usability (pilot) | 8 / 160 | 0.42 |
 | cowc_feedback_pool (dev_feedback) | 95 / 961 | 2.93 |
 | cowc_reference_utah (blinded_reference) | 54 / 1356 | 4.97 |
-| cowc_reference_heldout_dev_mosaics (blinded_reference) | 20 / 362 | 1.37 |
+| cowc_reference_within_domain (blinded_reference) | 20 / 362 | 1.37 |
 | iaa_repeat (blinded_reference (second pass, pass_id=iaa_repeat)) | 12 / 217 | 0.82 |
 | eagle_human_verification (eagle_verification) | 5 / 77 | 0.21 |
 | eagle_blinded_agreement (blinded_reference) | 6 / 58 | 0.24 |
 | **Total** | 200 / 3191 | 10.96 |
 
 - **Feedback pool:** Toronto 03553 and 03559, Selwyn RIGHT_0001 and RIGHT_0003. RIGHT_0001 has only 20 eligible tiles, so the pool is 95 tiles, not 100.
-- **Held-out dev mosaics:** Toronto 03747 and Selwyn LEFT_0004. These are blinded reference only.
-- **Utah:** all 9 mosaics × 6 tiles. This is the primary blinded reference and never trains.
-- **Pilot:** 8 tiles, excluded from every analysis.
+- **Within-domain evaluation mosaics:** Toronto 03747 and Selwyn LEFT_0004 (`cowc_eval_within_domain`). Blinded reference only; never feedback, policy or detector training.
+- **Utah:** all 9 mosaics × 6 tiles (`cowc_eval_cross_domain`). This is the primary blinded reference and never trains.
+- **Pilot:** 8 tiles from the 4 dev mosaics only, logged as `pilot_excluded`, excluded from every analysis and policy update.
 - **EAGLE:** verification uses 5 authorized tiles and is a check only, not a relabel. Blinded agreement uses 6 different authorized tiles.
 - **IAA:** 12 reference tiles repeated ≥7 days later in a separate pass. Pass 1 is never replaced.
 - Every annotation is collected once into a hash-chained, replayable JSONL log. Hours are planning estimates (12 s per vehicle blinded, 8 s feedback, 30 s per tile) and the pilot recalibrates them.

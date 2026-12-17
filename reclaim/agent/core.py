@@ -51,7 +51,7 @@ class Agent:
             DS_SETTINGS.setdefault(ds, dict(gsd_m=gsd_cm / 100.0, lr_car=4.5 / (gsd_cm / 100.0), box_half=None, cop=False))
             self.pool = "lr_output:" + Path(dataset_dir).resolve().name
             self.tiles = tiles
-            if any(t["partition"] == "cowc_val_readonly" for t in tiles.values()):
+            if any(t["partition"] == "cowc_detector_dev_val" for t in tiles.values()):
                 self.readonly = True
             import hashlib as _h
             state_name = "state_lr_" + _h.sha256(str(Path(dataset_dir).resolve()).encode()).hexdigest()[:12] + ".json"
@@ -314,7 +314,7 @@ class Agent:
             st, ctx = self._ensure(tile_id, i)
             x = descriptor_vector(st["diagnosis"]["descriptors"])
             ranking, p = self.model.ranking(x)
-            exps = self.memory.all()
+            exps = self._memory_trainable()
             nn = knn_experiences(exps, x, descriptor_vector, k=3)
             table = procedure_table(exps)
             stop_hint = None
@@ -414,11 +414,24 @@ class Agent:
         with open(d / sub / f"{sub}_annotations.jsonl", "a") as f:
             f.write(json.dumps(rec) + "\n")
 
+    def _memory_trainable(self):
+        """Procedural-memory experiences allowed to influence proposals or policy updates: ONLY canonical
+        cowc_dev_feedback mosaics and the authorized EAGLE dev images. Unknown / conflicting sources fail closed."""
+        import partitions as PART
+        canon = PART.load_canonical()
+        out = []
+        for e in self.memory.all():
+            part = canon.partition_of(e.get("source_image") or e["tile_id"])
+            if part != canon.partition_of(e["tile_id"]):
+                raise PART.PartitionError(f"memory experience {e.get('id')}: tile {e['tile_id']} conflicts with source {e.get('source_image')}")
+            if part in ("cowc_dev_feedback", "eagle_authorized_dev"):
+                out.append(e)
+        return out
+
     def policy_update(self, note=""):
         """Refit p_theta from ALL human experiences in memory; save as the next immutable version."""
         with self.lock:
-            exps = [e for e in self.memory.all() if e["feedback_kind"] == "human"
-                    and self.tiles.get(e["tile_id"], {}).get("partition") != "cowc_eval_fresh"]   # v2: fresh-eval feedback never trains
+            exps = [e for e in self._memory_trainable() if e["feedback_kind"] == "human"]   # v3.1: canonical partitions gate procedural memory
             m = RepairEffectivenessModel(list(ACTIONS), len(FEATURE_NAMES), tau=0.70, version=next_version(self.model.version))
             while (self.vdir / f"{m.version}.json").exists():
                 m.version = next_version(m.version)
@@ -458,7 +471,7 @@ class Agent:
 
     def dashboard(self):
         with self.lock:
-            exps = self.memory.all()
+            exps = self._memory_trainable()
             objs = self.state["objects"].values()
             cats = {}
             for e in exps:

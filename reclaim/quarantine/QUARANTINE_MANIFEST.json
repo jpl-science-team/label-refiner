@@ -1,0 +1,90 @@
+{
+ "version": "reclaim_quarantine_manifest",
+ "created": "2026-12-17 16:10:18 -0500",
+ "authorized_by": [
+  "[t655u]"
+ ],
+ "rule": "append-only. Quarantined files are byte-exact read-only copies; originals are never deleted or modified. Records listed here are never replayed, trained on, evaluated or exported (partitions.load_quarantine).",
+ "entries": [
+  {
+   "file": "quarantine/2026-12-17_box_smoke_test/box_wd__cowc_feedback_pool__R1__p1.jsonl",
+   "original_path_on_box": "/workspace/reclaim-v3-work/wd/logs/v3/cowc_feedback_pool/R1__p1.jsonl",
+   "original_left_in_place_unmodified": true,
+   "sha256": "2cc9cb60fde8f24980f7ce126599abf223bb7bef777e2f868e61473b4429b65a",
+   "n_records": 3,
+   "record_hashes": [
+    "2ef7247d0f30575262c90161c755d5fc60123231866b5c03fbeab3912b2d3ebc",
+    "a83e90ff6f490320425a71c3fa122e3e27e088bcba03884bd5076eee5d3f418b",
+    "114dbb8b450b86975a56723366840f9700159076a766ee286f7ea378013a8794"
+   ],
+   "records": [
+    {
+     "seq": 0,
+     "kind": "object",
+     "decision": "approve_candidate",
+     "tile_name": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_7680_4352",
+     "source_image": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+     "bucket": "cowc_feedback_pool",
+     "logged_partition": "cowc_dev_feedback",
+     "trainable_flag": true,
+     "ts": "2026-12-17T14:11:26-0500"
+    },
+    {
+     "seq": 1,
+     "kind": "object",
+     "decision": "manual_correction",
+     "tile_name": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_7680_4352",
+     "source_image": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+     "bucket": "cowc_feedback_pool",
+     "logged_partition": "cowc_dev_feedback",
+     "trainable_flag": true,
+     "ts": "2026-12-17T14:11:26-0500"
+    },
+    {
+     "seq": 2,
+     "kind": "tile",
+     "decision": "add_missing",
+     "tile_name": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_7680_4352",
+     "source_image": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+     "bucket": "cowc_feedback_pool",
+     "logged_partition": "cowc_dev_feedback",
+     "trainable_flag": null,
+     "ts": "2026-12-17T14:11:26-0500"
+    }
+   ],
+   "reason": "SYNTHETIC agent smoke-test records (written by the assistant's box test harness at 14:11 EST, NOT by a human; the annotator field shows the default 'bridgit'). Tile Selwyn LEFT 0004 (canonical partition cowc_eval_within_domain) was loaded into cowc_feedback_pool from the city-level smoke-test manifest sample_alloc.json and logged as cowc_dev_feedback with trainable=true -> PARTITION-CONTAMINATED. Impact: never used in any policy update (no v3_r* policy exists anywhere), never copied to MosaGaming, never in any export."
+  },
+  {
+   "file": "quarantine/2026-12-17_box_smoke_test/box_guiwd__cowc_reference_utah__R1__p1.jsonl",
+   "original_path_on_box": "/workspace/reclaim-v3-work/guiwd/logs/v3/cowc_reference_utah/R1__p1.jsonl",
+   "original_left_in_place_unmodified": true,
+   "sha256": "fbb43ced96f6a51c077763efa683e55b444b8d7c76aa33f0da7902d3cef89082",
+   "n_records": 1,
+   "record_hashes": [
+    "b60c93b1297dbf522fae687923d69e18564e8d7abbcf724f9dec95292fc7a87b"
+   ],
+   "records": [
+    {
+     "seq": 0,
+     "kind": "object",
+     "decision": "reference_obb",
+     "tile_name": "Utah_AGRC_12TVK220980-CROP_patch_3840_6144",
+     "source_image": "Utah_AGRC_12TVK220980-CROP",
+     "bucket": "cowc_reference_utah",
+     "logged_partition": "cowc_eval_fresh",
+     "trainable_flag": null,
+     "ts": "2026-12-17T14:27:19-0500"
+    }
+   ],
+   "reason": "SYNTHETIC agent smoke-test reference record (assistant's box GUI screenshot harness at 14:2x EST; box obb [x,y,30,12,0.5] drawn by script, not by a human). Partition was correct (Utah -> cowc_eval_cross_domain) but it is not real reference geometry. Impact: none (never evaluated, never trained)."
+  }
+ ],
+ "evidence": [
+  {
+   "file": "quarantine/2026-12-17_box_smoke_test/sample_alloc__city_level_smoke_manifest.json",
+   "sha256": "c9dc8a1c962280a28a768248304d49cbb1081dc80a28a0bef5157974e609a9e7",
+   "original_path_on_box": "/workspace/reclaim-v3-work/sample_alloc.json",
+   "what": "box smoke-test manifest built by staging/sample_manifest_v3.py, which assigned buckets by CITY (Toronto+Selwyn -> cowc_feedback_pool), so Selwyn LEFT 0004 landed in cowc_feedback_pool; this is the manifest behind reports/figures/gui_v3_dev.png"
+  }
+ ]
+}

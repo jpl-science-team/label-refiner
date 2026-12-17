@@ -35,11 +35,19 @@ def make_lr_output(root, names):
     return root
 
 def test_loader_partitions_and_sealed_refusal(tmp_path):
-    d = make_lr_output(tmp_path / "out", ["Toronto_ISPRS_03553_patch_0_512", "Utah_AGRC_patch_512_0"])
+    d = make_lr_output(tmp_path / "out", ["Toronto_ISPRS_03553_patch_0_512", "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_512_0"])
     tiles, man = load_lr_output_dir(d)
     assert man["tiles"] == 2 and man["objects"] == 8 and man["has_refinement_report"]
     parts = {t["city"]: t["partition"] for t in tiles.values()}
-    assert parts == {"toronto": "cowc_dev_feedback", "utah": "cowc_eval_fresh"}
+    assert parts == {"toronto": "cowc_dev_feedback", "selwyn": "cowc_dev_feedback"}      # v3.1: per source mosaic, never per city
+    from partitions import PartitionError, PartitionViolation
+    for held in ("Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_0_0", "Toronto_ISPRS_03747_patch_0_0", "Utah_AGRC_12TVL240120_patch_512_0"):
+        h = make_lr_output(tmp_path / ("held_" + held[:20]), [held])
+        with pytest.raises(PartitionViolation):          # annotation-evaluation mosaics are refused by the legacy workbench
+            load_lr_output_dir(h)
+    u = make_lr_output(tmp_path / "unknown", ["Selwyn_LINZ_patch_0_0"])
+    with pytest.raises(PartitionError):                  # city-only name: unknown source mosaic -> fail closed
+        load_lr_output_dir(u)
     t = next(iter(tiles.values()))
     assert t["report"][3]["source"] == "fallback" and len(t["baseline_obbs"]) == 4
     s = make_lr_output(tmp_path / "sealed", ["Potsdam_ISPRS_patch_0_0"])
@@ -50,7 +58,7 @@ def test_loader_partitions_and_sealed_refusal(tmp_path):
         load_lr_output_dir(v)
 
 def test_gui_on_lr_output_dir_full_tile_cycle(tmp_path):
-    d = make_lr_output(tmp_path / "lr_out", ["Toronto_ISPRS_03553_patch_0_512", "Selwyn_LINZ_patch_0_0", "Utah_AGRC_patch_512_0"])
+    d = make_lr_output(tmp_path / "lr_out", ["Toronto_ISPRS_03553_patch_0_512", "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_0_0", "Toronto_ISPRS_03559_patch_512_0"])
     port = free_port()
     httpd, agent, tok = serve(port=port, use_sam=False, token="tk", workdir=tmp_path / "wd", block=False, dataset_dir=str(d), gsd_cm=15)
     try:

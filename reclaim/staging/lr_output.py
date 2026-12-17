@@ -10,9 +10,10 @@ No copying, no sorting into needs_refinement: images are read in place, labels a
 opened the same way, but it is optional.
 
 Safety: any path / file name containing a sealed marker (Potsdam, Columbus, final_test) is refused.
-Partitions (manifests/pools_v2.json): Toronto_ISPRS + Selwyn_LINZ -> cowc_dev_feedback, Utah_AGRC -> cowc_eval_fresh
-(feedback stored but never used for policy updates), Vaihingen -> val (read-only unless explicitly allowed),
-anything else -> unassigned.
+Partitions (v3.1): resolved per SOURCE MOSAIC from manifests/canonical_partitions.json (partitions.py), never per city.
+Only cowc_dev_feedback mosaics can be opened for feedback; Vaihingen (cowc_detector_dev_val) only read-only with
+--allow-val; independent annotation-evaluation mosaics (Toronto 03747, Selwyn LEFT 0004, Utah) are REFUSED so the
+annotator never sees agent proposals on reference imagery; unknown / sealed / pending sources fail closed.
 """
 import csv, hashlib, json, re, time
 from pathlib import Path
@@ -86,12 +87,15 @@ def load_lr_output_dir(root, gsd_cm=15.0, ds_key=None, allow_val=False):
         if len(rows) != len(obbs):
             rows = [{"box": str(k), "source": "lr_output", "low_similarity": "0"} for k in range(len(obbs))]
         city = city_of(ip.stem)
-        part = CITY_PARTITION.get(city, "unassigned")
+        from partitions import load_canonical, PartitionViolation
+        part = load_canonical().partition_of(ip.stem)
+        if part not in ("cowc_dev_feedback", "cowc_detector_dev_val"):
+            raise PartitionViolation(f"{ip.name}: partition {part} cannot be opened in the Label Refiner output workbench")
         tid = f"{ds_key}__{ip.stem}"
         tiles[tid] = {"tile_id": tid, "ds": ds_key, "img": str(ip), "size": max(w, h), "w": w, "h": h,
                       "points": [[o[0], o[1]] for o in obbs], "baseline_obbs": obbs, "report": rows, "gt": None,
                       "source_image": source_of(ip.stem), "city": city, "partition": part, "reference_kind": "none (Label Refiner output)"}
-    if not allow_val and any(t["partition"] == "cowc_val_readonly" for t in tiles.values()):
+    if not allow_val and any(t["partition"] == "cowc_detector_dev_val" for t in tiles.values()):
         raise PermissionError("Vaihingen (val city) tiles found: pass allow_val=True / --allow-val (read-only demo) to open them")
     manifest = {"lr_output_dir": str(root), "gsd_cm": gsd_cm, "ds_key": ds_key, "loaded": time.strftime("%Y-%m-%d %H:%M:%S %Z"),
                 "tiles": len(tiles), "objects": sum(len(t["points"]) for t in tiles.values()), "skipped": skipped,

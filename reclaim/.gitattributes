@@ -9,3 +9,18 @@ agent/learning/supervision_v3.py -text
 evaluation/complete_image.py -text
 experiments/v3/eval_human_rounds.py -text
 staging/stage_cowc_v3.py -text
+# RECLAIM v3.1 partition lock: files whose sha256 is recorded in manifests/canonical_partitions.json / reclaim_v3_1_freeze.json
+partitions.py -text
+agent/core.py -text
+gui/server.py -text
+gui/server_v3.py -text
+gui/static/v3.js -text
+gui/static/v3.html -text
+gui/static/v3.css -text
+staging/lr_output.py -text
+staging/sample_manifest_v3.py -text
+staging/audit_partitions_v3_1.py -text
+experiments/v3/export_detector_lists.py -text
+tests/test_v3_1_partition_lock.py -text
+reports/partition_audit_v3_1.json -text
+quarantine/** -text

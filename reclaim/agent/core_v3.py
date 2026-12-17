@@ -15,6 +15,10 @@
   every manual annotation is collected once and can be replayed for every later evaluation / ablation.
 * Policy updates use ONLY trainable records (bucket cowc_feedback_pool, mode dev_feedback, partition
   cowc_dev_feedback); anything else raises PolicyLeakError.
+* v3.1 partition lock ([t655u]): every tile, record, replay, cache and policy update is checked against the ONE canonical
+  manifest (partitions.py / manifests/canonical_partitions.json). Partitions are resolved per SOURCE MOSAIC (never per
+  city), unknown / conflicting assignments fail closed, there is no staged-manifest override, and quarantined records
+  are preserved but never replayed or trained on.
 """
 import hashlib, json, math, os, pickle, threading, time
 from pathlib import Path
@@ -28,6 +32,7 @@ from agent.diagnosis.candidate_diagnostics import candidate_diagnostics, TileGra
 from agent.policy.neural_ranker_v3 import NeuralRankerV3, FeatureMatchedLogistic, features_v3, AUTO_ACCEPT_ENABLED
 from agent.verification import acquisition_v3 as ACQ
 from agent.learning import supervision_v3 as SUP
+import partitions as PART
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTION_LIST = list(ACTIONS)
@@ -36,7 +41,7 @@ BUCKET_MODES = {
     "pilot_usability": "pilot",
     "cowc_feedback_pool": "dev_feedback",
     "cowc_reference_utah": "blinded_reference",
-    "cowc_reference_heldout_dev_mosaics": "blinded_reference",
+    "cowc_reference_within_domain": "blinded_reference",
     "iaa_repeat": "blinded_reference",
     "eagle_human_verification": "eagle_verification",
     "eagle_blinded_agreement": "blinded_reference",
@@ -46,7 +51,7 @@ BLINDED_MODES = ("blinded_reference",)
 DEV_DECISIONS = ("approve_candidate", "keep_original", "manual_correction", "mark_duplicate", "not_vehicle", "quarantine")
 REF_DECISIONS = ("reference_obb", "mark_duplicate", "not_vehicle", "uncertain")
 TILE_DECISIONS = ("add_missing", "complete_tile")
-PARTITION_OF_CITY = {"Toronto_ISPRS": "cowc_dev_feedback", "Selwyn_LINZ": "cowc_dev_feedback", "Utah_AGRC": "cowc_eval_fresh"}
+RENAMED_BUCKETS = {"cowc_reference_heldout_dev_mosaics": "cowc_reference_within_domain"}
 
 
 class PolicyLeakError(RuntimeError):
@@ -62,15 +67,26 @@ def brightness_bin(img):
     return ("dark(<85)" if g < 85 else ("bright(>170)" if g > 170 else "normal(85-170)")), round(g, 1)
 
 
+def _canonical_reason(rec):
+    try:
+        PART.load_canonical().assert_policy_trainable(rec)
+        return None
+    except PART.PartitionError as e:
+        return f"{type(e).__name__}: {e}"
+
+
 def is_trainable(rec):
     return (rec.get("bucket") == "cowc_feedback_pool" and rec.get("session_mode") == "dev_feedback"
-            and rec.get("partition") == "cowc_dev_feedback" and rec.get("decision") in SUP.RANKING_DECISIONS)
+            and rec.get("partition") == "cowc_dev_feedback" and rec.get("decision") in SUP.RANKING_DECISIONS
+            and _canonical_reason(rec) is None)
 
 
 def assert_trainable(rec):
     if not is_trainable(rec):
+        why = _canonical_reason(rec)
         raise PolicyLeakError(f"record seq={rec.get('seq')} bucket={rec.get('bucket')} mode={rec.get('session_mode')} "
-                              f"partition={rec.get('partition')} decision={rec.get('decision')} must never update the evaluated policy")
+                              f"partition={rec.get('partition')} decision={rec.get('decision')} must never update the evaluated policy"
+                              + (f" [{why}]" if why else ""))
 
 
 class FeedbackLog:
@@ -108,11 +124,22 @@ def load_freeze():
     return json.loads(p.read_text()) if p.exists() else {}
 
 
+def frozen_init_artifact_sha():
+    return load_freeze()["initial_policy"]["artifacts"]
+
+
 class AgentV3:
     def __init__(self, bucket, round_id="R1", staged_manifest=None, workdir=None, use_sam=True, annotator="bridgit",
                  pass_id=None, session_mode=None, eagle_tiles=None, tiles=None, policy_dir=None, prefetch=False):
+        if bucket in RENAMED_BUCKETS:
+            raise ValueError(f"bucket {bucket} was renamed to {RENAMED_BUCKETS[bucket]} in the v3.1 partition lock")
         if bucket not in BUCKET_MODES:
             raise ValueError(f"bucket must be one of {sorted(BUCKET_MODES)}")
+        self.canon = PART.load_canonical()            # verified (sidecar + pinned hash + referenced manifests) or raises
+        if self.canon.bucket(bucket)["mode"] != BUCKET_MODES[bucket]:
+            raise PART.PartitionError(f"bucket {bucket}: code mode {BUCKET_MODES[bucket]} != canonical mode {self.canon.bucket(bucket)['mode']}")
+        if staged_manifest is not None:
+            raise PART.PartitionError("--staged-manifest overrides are disabled: tiles come only from the canonical partition manifest")
         forced = BUCKET_MODES[bucket]
         if session_mode is not None and session_mode != forced and not (session_mode == "eval_audit" and forced != "blinded_reference"):
             raise BlindedViolation(f"bucket {bucket} is frozen to session mode {forced} (got {session_mode})")
@@ -123,12 +150,24 @@ class AgentV3:
         self.workdir = Path(workdir or ROOT)
         self.use_sam = use_sam
         self.lock = threading.RLock()
-        self.tiles = tiles if tiles is not None else self._load_tiles(bucket, staged_manifest, eagle_tiles)
+        if eagle_tiles is not None:
+            raise PART.PartitionError("eagle_tiles overrides are disabled: EAGLE tiles come only from the canonical partition manifest")
+        if tiles is not None:
+            # programmatic tiles (tests / harnesses only; the CLI never passes them): still validated per source mosaic
+            self.data_source = "injected"
+            for t in tiles.values():
+                t["partition"] = self.canon.check_session_tile(bucket, t["name"], t["source_image"], claimed_partition=t.get("partition"),
+                                                               strict_allocation=False)
+            self.tiles = tiles
+        else:
+            self.data_source = "canonical_allocation"
+            self.tiles = self._load_tiles(bucket)
         for t in self.tiles.values():
             t.setdefault("bucket", bucket)
         self._imgs, self._grads, self._sam, self._adapters = {}, {}, None, {}
         self.cands, self.fcache = {}, {}
-        self.cache_dir = self.workdir / "gui/session/v3_cache"; self.cache_dir.mkdir(parents=True, exist_ok=True)
+        # feature / candidate cache segregated per bucket (= per partition): cached features can never cross splits
+        self.cache_dir = self.workdir / "gui/session/v3_cache" / bucket; self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.log = FeedbackLog(self.workdir / "logs/v3" / bucket / f"{round_id}__{self.pass_id}.jsonl")
         self.policy_dir = Path(policy_dir or (self.workdir / "agent/policy/v3_versions"))
         self.neural, self.logistic = self._load_policy()
@@ -138,21 +177,30 @@ class AgentV3:
             self.start_prefetch()
 
     # ------------------------------------------------------------------ data
-    def _load_tiles(self, bucket, staged_manifest, eagle_tiles):
+    def _load_tiles(self, bucket):
+        cb = self.canon.bucket(bucket)
         if bucket.startswith("eagle_"):
-            return self._load_eagle(eagle_tiles if eagle_tiles is not None else load_freeze().get("campaign", {}).get("buckets", {}).get(bucket, {}).get("tile_ids", []))
-        man = json.loads(Path(staged_manifest or (ROOT / "manifests/cowc_v3_staged_manifest.json")).read_text())
-        names = man["allocation"][bucket]
+            tiles = self._load_eagle(cb["tiles"])
+            if sorted(tiles) != sorted(cb["tiles"]):
+                raise PART.PartitionError(f"{bucket}: loaded EAGLE tiles differ from the canonical tile list")
+            for t in tiles.values():
+                t["partition"] = self.canon.check_session_tile(bucket, t["tile_id"], t["source_image"])
+            return tiles
+        rel = "manifests/cowc_v3_staged_manifest.json"
+        mp = ROOT / rel
+        if PART.sha256_file(mp) != self.canon.data["referenced_manifests"][rel]:
+            raise PART.PartitionError(f"{rel} does not match the hash pinned in the canonical partition manifest")
+        man = json.loads(mp.read_text())
+        names = cb["tiles"]
+        if sorted(man["allocation"][cb["staged_allocation_key"]]) != sorted(names):
+            raise PART.PartitionError(f"{bucket}: staged allocation differs from the canonical tile list")
         tiles = {}
         for n in names:
             t = man["allocated_tiles"][n]
-            for m in ("potsdam", "columbus", "final_test"):
-                assert m not in t["img"].lower(), "sealed"
-            part = PARTITION_OF_CITY[t["city"]]
-            if bucket == "cowc_reference_heldout_dev_mosaics":
-                part = "cowc_eval_heldout_mosaic"
-            if bucket == "pilot_usability":
-                part = "pilot_excluded"
+            PART.assert_not_sealed(t["img"])
+            if t["name"] != n:
+                raise PART.PartitionError(f"staged manifest entry {n} names tile {t['name']}")
+            part = self.canon.check_session_tile(bucket, n, t["mosaic"])
             tid = "cowc15__" + n
             tiles[tid] = {"tile_id": tid, "name": n, "ds": "cowc15", "img": t["img"], "w": t["w"], "h": t["h"], "city": t["city"],
                           "source_image": t["mosaic"], "partition": part, "density_bin": t["density_bin"],
@@ -210,21 +258,56 @@ class AgentV3:
 
     # ------------------------------------------------------------------ policy
     def _load_policy(self):
+        """Load the evaluated ranker and VERIFY it: v3_init must match the frozen artifact hashes; a v3_rN update must
+        match the hashes in its immutable meta file. Anything else fails closed."""
         act = self.policy_dir / "ACTIVE.json"
         if act.exists():
             a = json.loads(act.read_text())
-            return NeuralRankerV3.load(self.policy_dir / a["neural"]), FeatureMatchedLogistic.load(self.policy_dir / a["logistic"])
-        d = ROOT / "agent/policy/v3"
-        return NeuralRankerV3.load(d / "v3_init_neural.pt"), FeatureMatchedLogistic.load(d / "v3_init_logistic.json")
+            meta = json.loads((self.policy_dir / f"{a['version']}_meta.json").read_text())
+            np_, lp = self.policy_dir / a["neural"], self.policy_dir / a["logistic"]
+            if PART.sha256_file(np_) != meta["sha256"]["neural"] or PART.sha256_file(lp) != meta["sha256"]["logistic"]:
+                raise PART.PartitionError(f"active policy {a['version']} does not match its meta hashes")
+        else:
+            d = ROOT / "agent/policy/v3"; fz = frozen_init_artifact_sha()
+            np_, lp = d / "v3_init_neural.pt", d / "v3_init_logistic.json"
+            if PART.sha256_file(np_) != fz["v3_init_neural.pt"] or PART.sha256_file(lp) != fz["v3_init_logistic.json"]:
+                raise PART.PartitionError("v3_init artifacts do not match the frozen hashes in reclaim_v3_freeze.json")
+        self.policy_sha256 = {"neural": PART.sha256_file(np_), "logistic": PART.sha256_file(lp)}
+        nr, lg = NeuralRankerV3.load(np_), FeatureMatchedLogistic.load(lp)
+        if type(nr) is not NeuralRankerV3 or nr.has_quality_head:
+            raise PART.PartitionError("live ranker must be NeuralRankerV3 without an auxiliary quality head")
+        return nr, lg
 
     def policy_info(self):
         return {"neural": self.neural.version, "logistic": self.logistic.version, "auto_accept": AUTO_ACCEPT_ENABLED,
-                "neural_has_quality_head": self.neural.has_quality_head}
+                "neural_has_quality_head": self.neural.has_quality_head, "neural_class": type(self.neural).__name__,
+                "neural_sha256": getattr(self, "policy_sha256", {}).get("neural")}
 
     # ------------------------------------------------------------------ state (replayed from the log)
+    def _check_replay_record(self, r):
+        """Fail closed: every non-quarantined record must belong to this bucket, to a tile of this session and to the
+        tile's canonical partition, under the current canonical manifest."""
+        if r.get("bucket") != self.bucket:
+            raise PART.PartitionError(f"log {self.log.path} seq={r.get('seq')}: bucket {r.get('bucket')} != session bucket {self.bucket}")
+        if r.get("canonical_sha256") != self.canon.sha256:
+            raise PART.PartitionError(f"log {self.log.path} seq={r.get('seq')}: logged under canonical manifest {str(r.get('canonical_sha256'))[:12]}, "
+                                      f"current is {self.canon.short}; quarantine or re-validate before resuming")
+        tid = r.get("tile_id")
+        if tid not in self.tiles:
+            raise PART.PartitionError(f"log {self.log.path} seq={r.get('seq')}: tile {tid} is not part of this session's canonical tile list")
+        t = self.tiles[tid]
+        part = self.canon.check_session_tile(self.bucket, t["name"], t["source_image"], strict_allocation=self.data_source == "canonical_allocation")
+        if r.get("partition") != part or r.get("source_image") != t["source_image"]:
+            raise PART.PartitionError(f"log {self.log.path} seq={r.get('seq')}: partition {r.get('partition')} conflicts with canonical {part}")
+
     def _replay(self):
         self.status, self.added, self.complete = {}, {}, set()
+        self.quarantined_skipped = 0
         for r in self.log.records:
+            if self.canon.is_quarantined(r):
+                self.quarantined_skipped += 1
+                continue
+            self._check_replay_record(r)
             if r["kind"] == "object":
                 self.status[(r["tile_id"], r["obj"])] = r
             elif r["kind"] == "tile" and r["decision"] == "add_missing":
@@ -424,7 +507,8 @@ class AgentV3:
                 "bucket": self.bucket, "session_mode": self.session_mode, "round_id": self.round_id, "pass_id": self.pass_id,
                 "annotator": self.annotator, "partition": t["partition"], "city": t["city"], "source_image": t["source_image"],
                 "imaging_condition": self.condition(tid), "timing": {k: float(v) for k, v in (timing or {}).items()},
-                "policy": self.policy_info() if not self.blinded else {"blinded": True}}
+                "policy": self.policy_info() if not self.blinded else {"blinded": True},
+                "canonical_sha256": self.canon.sha256, "canonical_version": self.canon.version, "data_source": self.data_source}
 
     def decide(self, tid, i, decision, obb=None, action=None, timing=None, note=""):
         with self.lock:
@@ -517,11 +601,14 @@ class AgentV3:
                 "pass_id": self.pass_id, "tiles": len(self.tiles), "tiles_complete": len(self.complete), "records": len(recs),
                 "decisions": by, "active_ms_total": sum(r["timing"].get("active_ms", 0) for r in recs),
                 "trainable_records": sum(1 for r in recs if r.get("trainable")), "log": str(self.log.path),
-                "policy": None if self.blinded else self.policy_info()}
+                "policy": None if self.blinded else self.policy_info(), "canonical": self.canon.banner(self.bucket),
+                "data_source": self.data_source, "quarantined_records_skipped": getattr(self, "quarantined_skipped", 0),
+                "tile_partitions": sorted({t["partition"] for t in self.tiles.values()}),
+                "tile_source_mosaics": sorted({t["source_image"] for t in self.tiles.values()})}
 
     # ------------------------------------------------------------------ operational policy update (dev feedback only)
     def policy_update(self, note=""):
-        if self.blinded or self.bucket != "cowc_feedback_pool":
+        if self.blinded or self.bucket != "cowc_feedback_pool" or not self.canon.bucket(self.bucket)["policy_training"]:
             raise PolicyLeakError(f"policy updates are only allowed from cowc_feedback_pool dev_feedback sessions (this: {self.bucket}/{self.session_mode})")
         with self.lock:
             recs = [r for r in self.log.records if r["kind"] == "object" and r.get("decision") in SUP.RANKING_DECISIONS]
@@ -539,7 +626,13 @@ def fit_and_save_policy(recs, policy_dir, note="", parent="v3_init", agent=None)
     plus every trainable COWC full-vector record (same hyper-parameters, seed 0)."""
     for r in recs:
         assert_trainable(r)
-    z = np.load(ROOT / "agent/policy/v3/eagle_init_training_set.npz")
+    zp = ROOT / "agent/policy/v3/eagle_init_training_set.npz"
+    if PART.sha256_file(zp) != frozen_init_artifact_sha()["eagle_init_training_set.npz"]:
+        raise PolicyLeakError("EAGLE init training set does not match its frozen hash (replay source changed)")
+    canon = PART.load_canonical()
+    for src in load_freeze()["dataset_partitions"]["eagle_authorized_dev"]["source_images"]:
+        canon.assert_simulated_policy_source(src)
+    z = np.load(zp)
     Fs, Ys = list(z["F"]), list(z["Y"]); Ds, Xs = list(z["D"]), list(z["X"])
     for r in recs:
         c = r["candidates"]; fv = SUP.full_vector(r)

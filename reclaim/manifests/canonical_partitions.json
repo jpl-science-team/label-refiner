@@ -1,0 +1,825 @@
+{
+ "version": "reclaim_canonical_partitions",
+ "manifest_version": "v3.1-lock-1",
+ "created": "2026-12-17 16:09:58 -0500",
+ "authorized_by": [
+  "[t655u]"
+ ],
+ "immutable": true,
+ "change_policy": "never edited; any change requires a new manifest_version written by a new script run and explicitly authorized by Bridgit",
+ "override_policy": "no CLI flag, environment variable, query parameter or alternate manifest path can change a partition or load sealed / pending data",
+ "split_unit": "source mosaic (COWC) / source image (EAGLE); tiles, objects, cached features and degraded / resampled derivatives inherit the partition of the source they are derived from",
+ "pilot_rule": "pilot tiles come only from cowc_dev_feedback mosaics and are logged with partition 'pilot_excluded' (never formal analysis, never policy training)",
+ "referenced_manifests": {
+  "manifests/cowc_v3_staged_manifest.json": "3e1f27a1ba218366957e1b607b45412498c452dafd097aa50666564d36e821d0",
+  "manifests/reclaim_v3_freeze.json": "3ab3439261c18f8297fee802d82367ea58aeed6529fdf009ea7f7e338b606883",
+  "manifests/pools_v1.json": "28bb7a40c559bd52c208c805a807abff9031520984aec8f3791aaeab2847ebe2",
+  "manifests/pools_v2.json": "05890db90c25cde5508255316608f294cb1a2df2815655117b78a23a505e3ef0",
+  "reports/partition_audit_v3_1.json": "f572ba1e81968165b4fa184d401558cba2441c5f0ed044405f470fa5501f1116"
+ },
+ "datasets": {
+  "cowc_points_512_train": {
+   "root_on_MosaGaming": "A:\\ISL-Research\\label-refiner\\datasets\\COWC_Points_512\\train",
+   "tiles": 9714,
+   "per_tile_label_sha256": "manifests/cowc_v3_staged_manifest.json (re-verified on disk: 0 mismatches)"
+  },
+  "cowc_points_512_val": {
+   "root_on_MosaGaming": "A:\\ISL-Research\\label-refiner\\datasets\\COWC_Points_512\\val",
+   "tiles": 1331
+  },
+  "label_refiner_lr_variant": "VS",
+  "lr_labels_dir_on_MosaGaming": "A:\\ISL-Research\\label-refiner\\datasets_refined\\COWC_512_VS\\train\\labels"
+ },
+ "partitions": {
+  "cowc_dev_feedback": {
+   "feedback_mode": true,
+   "policy_training": true,
+   "detector_training": true,
+   "detector_validation": false,
+   "annotation_evaluation": false,
+   "sealed": false,
+   "dataset": "COWC_Points_512/train",
+   "role": "Agent development and feedback (real human feedback; the ONLY data that may update the repair policy; pilot tiles are drawn from here but excluded)",
+   "source_mosaics": [
+    "Toronto_ISPRS_03553",
+    "Toronto_ISPRS_03559",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003"
+   ],
+   "counts": {
+    "source_mosaics": 4,
+    "tiles_all_256px_stride": 2425,
+    "tiles_512px_lattice_non_overlapping": 622,
+    "vehicles_cowc_dots_on_lattice_tiles": 5977,
+    "cowc_dots_all_tiles_overlap_double_counted": 23182,
+    "by_mosaic": {
+     "Toronto_ISPRS_03553": {
+      "tiles": 970,
+      "lattice_tiles": 252,
+      "vehicles_lattice": 2193
+     },
+     "Toronto_ISPRS_03559": {
+      "tiles": 1133,
+      "lattice_tiles": 291,
+      "vehicles_lattice": 3624
+     },
+     "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001": {
+      "tiles": 87,
+      "lattice_tiles": 22,
+      "vehicles_lattice": 41
+     },
+     "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003": {
+      "tiles": 235,
+      "lattice_tiles": 57,
+      "vehicles_lattice": 119
+     }
+    }
+   }
+  },
+  "cowc_eval_within_domain": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": false,
+   "annotation_evaluation": true,
+   "sealed": false,
+   "dataset": "COWC_Points_512/train",
+   "role": "Independent within-domain annotation evaluation (blinded reference only; never feedback, policy training or detector training)",
+   "source_mosaics": [
+    "Toronto_ISPRS_03747",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004"
+   ],
+   "counts": {
+    "source_mosaics": 2,
+    "tiles_all_256px_stride": 2102,
+    "tiles_512px_lattice_non_overlapping": 539,
+    "vehicles_cowc_dots_on_lattice_tiles": 4706,
+    "cowc_dots_all_tiles_overlap_double_counted": 18696,
+    "by_mosaic": {
+     "Toronto_ISPRS_03747": {
+      "tiles": 1070,
+      "lattice_tiles": 274,
+      "vehicles_lattice": 3673
+     },
+     "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004": {
+      "tiles": 1032,
+      "lattice_tiles": 265,
+      "vehicles_lattice": 1033
+     }
+    }
+   }
+  },
+  "cowc_eval_cross_domain": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": false,
+   "annotation_evaluation": true,
+   "sealed": false,
+   "dataset": "COWC_Points_512/train",
+   "role": "Independent cross-domain annotation evaluation (all nine authorized Utah mosaics; blinded reference only)",
+   "source_mosaics": [
+    "Utah_AGRC_12TVK220980-CROP",
+    "Utah_AGRC_12TVL120100-CROP",
+    "Utah_AGRC_12TVL160640-CROP",
+    "Utah_AGRC_12TVL160660-CROP",
+    "Utah_AGRC_12TVL180140",
+    "Utah_AGRC_12TVL200180",
+    "Utah_AGRC_12TVL220180-CROP",
+    "Utah_AGRC_12TVL220360-CROP",
+    "Utah_AGRC_12TVL240120"
+   ],
+   "counts": {
+    "source_mosaics": 9,
+    "tiles_all_256px_stride": 5187,
+    "tiles_512px_lattice_non_overlapping": 1343,
+    "vehicles_cowc_dots_on_lattice_tiles": 19562,
+    "cowc_dots_all_tiles_overlap_double_counted": 75946,
+    "by_mosaic": {
+     "Utah_AGRC_12TVK220980-CROP": {
+      "tiles": 488,
+      "lattice_tiles": 133,
+      "vehicles_lattice": 709
+     },
+     "Utah_AGRC_12TVL120100-CROP": {
+      "tiles": 80,
+      "lattice_tiles": 18,
+      "vehicles_lattice": 59
+     },
+     "Utah_AGRC_12TVL160640-CROP": {
+      "tiles": 284,
+      "lattice_tiles": 78,
+      "vehicles_lattice": 2857
+     },
+     "Utah_AGRC_12TVL160660-CROP": {
+      "tiles": 213,
+      "lattice_tiles": 60,
+      "vehicles_lattice": 515
+     },
+     "Utah_AGRC_12TVL180140": {
+      "tiles": 557,
+      "lattice_tiles": 134,
+      "vehicles_lattice": 802
+     },
+     "Utah_AGRC_12TVL200180": {
+      "tiles": 414,
+      "lattice_tiles": 115,
+      "vehicles_lattice": 748
+     },
+     "Utah_AGRC_12TVL220180-CROP": {
+      "tiles": 174,
+      "lattice_tiles": 46,
+      "vehicles_lattice": 149
+     },
+     "Utah_AGRC_12TVL220360-CROP": {
+      "tiles": 584,
+      "lattice_tiles": 145,
+      "vehicles_lattice": 535
+     },
+     "Utah_AGRC_12TVL240120": {
+      "tiles": 2393,
+      "lattice_tiles": 614,
+      "vehicles_lattice": 13188
+     }
+    }
+   }
+  },
+  "cowc_detector_dev_val": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": true,
+   "annotation_evaluation": false,
+   "sealed": false,
+   "dataset": "COWC_Points_512/val",
+   "role": "Downstream detector development validation (Vaihingen); never feedback, policy training or detector training",
+   "source_mosaics": [
+    "Vaihingen_ISPRS_TOP_Mosaic_09cm_scaled_15cm_Gray",
+    "Vaihingen_ISPRS"
+   ],
+   "counts": {
+    "source_mosaics": 1,
+    "tiles_all_256px_stride": 1331,
+    "tiles_512px_lattice_non_overlapping": 333,
+    "vehicles_cowc_dots_on_lattice_tiles": 2832,
+    "cowc_dots_all_tiles_overlap_double_counted": 11316,
+    "by_mosaic": {
+     "Vaihingen_ISPRS_TOP_Mosaic_09cm_scaled_15cm_Gray": {
+      "tiles": 1331,
+      "lattice_tiles": 333,
+      "vehicles_lattice": 2832
+     }
+    }
+   },
+   "note": "'Vaihingen_ISPRS' is an alias for legacy v1 pool names (COWC_Vaihingen_ISPRS)"
+  },
+  "sealed_final_eval": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": false,
+   "annotation_evaluation": false,
+   "sealed": true,
+   "role": "Sealed final evaluation: never loaded without a new canonical manifest version explicitly authorized by Bridgit",
+   "cowc_sealed_markers": [
+    "Potsdam",
+    "Columbus"
+   ],
+   "cowc_scenes": [
+    "Potsdam_ISPRS (COWC test split)",
+    "Columbus_CSUAV_AFRL (COWC test split)"
+   ],
+   "eagle": "reserved EAGLE final-test imagery = every geo group of eagle-audit optional_final_test.csv EXCEPT MUC_region (previously accessed); file contents NOT opened",
+   "eagle_excluded_previously_accessed_geo_groups": [
+    "MUC_region"
+   ],
+   "counts": "not inspected (sealed)"
+  },
+  "eagle_authorized_dev": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": false,
+   "annotation_evaluation": false,
+   "sealed": false,
+   "dataset": "EAGLE (3 already-authorized dev images, geo group MUC_region)",
+   "source_images": [
+    "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+    "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+    "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG"
+   ],
+   "geo_group": "MUC_region",
+   "role": "already-accessed EAGLE dev images: simulated v3_init pre-training + the small EAGLE human verification / blinded agreement subsets; excluded from every EAGLE final-test claim",
+   "simulated_policy_pretraining": true,
+   "excluded_from_final_test": true,
+   "counts": {
+    "images": 3,
+    "objects_expert_obbs_used_in_v3_init": 462
+   }
+  },
+  "eagle_pending_authorization": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": false,
+   "annotation_evaluation": false,
+   "sealed": false,
+   "loadable": false,
+   "role": "EAGLE dev images awaiting Bridgit's explicit approval (manifest rows only were read; no image opened); loading raises PendingAuthorizationError",
+   "images_by_proposed_role": {
+    "dev_calibration": [
+     "2010-10-11-Ungarn-mitte-yp3x0150.jpg",
+     "2010-10-11-Ungarn-rechts-yr7e0151.jpg",
+     "2011-10-03-Crowd-bonn2011_gsd_200_N0100.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0002.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0009.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0027.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0098.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0141.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0166.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-rechts-R0153.jpg",
+     "2015-04-22-Kitzingen-mitte-4K0G0036.JPG",
+     "2015-11-04-Magdeburg-L-L0504.jpg",
+     "2015-11-04-Magdeburg-L-L0606.jpg",
+     "2015-11-04-Magdeburg-L-L1199.jpg",
+     "2015-11-04-Magdeburg-L-L1251.jpg",
+     "2015-11-04-Magdeburg-L-L1514.jpg",
+     "2015-11-04-Magdeburg-R-R0510.jpg",
+     "2015-11-04-Magdeburg-R-R0780.jpg",
+     "2015-11-04-Magdeburg-R-R1482.jpg",
+     "2015-11-04-Magdeburg-R-R1530.jpg",
+     "2015-11-04-Magdeburg-R-R1565.jpg",
+     "2016-08-02-wolfsburg-links-L0028.jpg",
+     "2016-08-02-wolfsburg-links-L0033.jpg",
+     "2016-08-02-wolfsburg-links-L0060.jpg",
+     "2016-08-02-wolfsburg-links-L0078.jpg",
+     "2016-08-02-wolfsburg-links-L0101.jpg",
+     "2016-08-02-wolfsburg-links-L0115.jpg",
+     "2016-08-02-wolfsburg-links-L0128.jpg",
+     "2016-08-02-wolfsburg-links-L0131.jpg",
+     "2016-08-02-wolfsburg-links-L0133.jpg",
+     "2016-08-02-wolfsburg-links-L0150.jpg",
+     "2016-08-02-wolfsburg-links-L0169.jpg",
+     "2016-08-02-wolfsburg-rechts-R0030.jpg",
+     "2016-08-02-wolfsburg-rechts-R0035.jpg",
+     "2016-08-02-wolfsburg-rechts-R0042.jpg",
+     "2016-08-02-wolfsburg-rechts-R0044.jpg",
+     "2016-08-02-wolfsburg-rechts-R0060.jpg",
+     "2016-08-02-wolfsburg-rechts-R0081.jpg",
+     "2016-08-02-wolfsburg-rechts-R0133.jpg",
+     "2016-08-02-wolfsburg-rechts-R0134.jpg",
+     "2016-08-02-wolfsburg-rechts-R0147.jpg",
+     "2016-08-02-wolfsburg-rechts-R0156.jpg",
+     "2016-08-02-wolfsburg-rechts-R0164.jpg",
+     "2016-08-04-wacken-Satz3-links-L0036.jpg",
+     "2016-08-04-wacken-Satz3-links-L0214.jpg",
+     "2016-08-04-wacken-Satz3-links-L0451.jpg",
+     "2016-08-04-wacken-Satz3-links-L0535.jpg",
+     "2016-08-04-wacken-Satz3-links-L0667.jpg",
+     "2016-08-04-wacken-Satz3-rechts-R0568.jpg",
+     "2016-08-04-wacken-Satz3-rechts-R0606.jpg",
+     "2016-08-04-wacken-Satz3-rechts-R0648.jpg",
+     "2016-08-04-wacken-Satz3-rechts-R0678.jpg",
+     "2018-04-28-HySpex-Kaufbeuren-mitte-4K0G0013_invorstudie_aber_mit_allen_klassen.JPG",
+     "2018-04-28-HySpex-Kaufbeuren-mitte-4K0G0165_invorstudie_aber_mit_allen_klassen.JPG",
+     "2018-05-07-HySpex-Augsburg--mitte-4K0G0141_invorstudie_aber_mit_allen_klassen.JPG",
+     "2018-05-07-HySpex-Augsburg--mitte-4K0G0474_invorstudie_aber_mit_allen_klassen.JPG",
+     "2018-05-07-HySpex-Augsburg--mitte-4K0G0493_invorstudie_aber_mit_allen_klassen.JPG"
+    ],
+    "dev_validation": [
+     "2007-06-23-Camargue-mitte-YP3X0010.JPG",
+     "2007-06-23-Camargue-mitte-YP3X0027.JPG",
+     "2007-06-23-Camargue-mitte-YP3X0050.JPG",
+     "2007-06-23-Camargue-mitte-YP3X0098.JPG",
+     "2014-07-25-Chicago--links-F0019.jpg",
+     "2014-07-25-Chicago--links-F0046.jpg",
+     "2014-07-25-Chicago--mitte-S0039.jpg",
+     "2014-07-25-Chicago--mitte-S0268.jpg",
+     "2014-07-25-Chicago--mitte-S0310.jpg",
+     "2014-07-25-Chicago--mitte-S0625.jpg",
+     "2014-07-25-Chicago--mitte-S0969.jpg",
+     "2014-07-25-Chicago--mitte-S1053.jpg",
+     "2014-07-25-Chicago--rechts-R0500.jpg",
+     "2015-03-25-Elmau-mitte-4K0G0001.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0014.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0026.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0042.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0051.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0320.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0446.JPG",
+     "2016-02-PHAROS_SOLOSNA-2016-03-01-Solsona-links-L0100.jpg",
+     "2016-02-PHAROS_SOLOSNA-2016-03-01-Solsona-rechts-R0079.jpg",
+     "2016-02-PHAROS_SOLOSNA-2016-03-02-Solsona-links-L0108.jpg",
+     "2016-02-PHAROS_SOLOSNA-2016-03-02-Solsona-rechts-R0011.jpg"
+    ]
+   },
+   "proposed_use": {
+    "dev_calibration": "EAGLE training / policy-development pool for E0-E5",
+    "dev_validation": "held-out expert evaluation for E0-E5 and COWC->EAGLE transfer"
+   },
+   "geo_groups_by_proposed_role": {
+    "dev_calibration": [
+     "Augsburg",
+     "Bonn",
+     "Hungary",
+     "Kaufbeuren",
+     "Kitzingen",
+     "Magdeburg",
+     "Stuttgart",
+     "Wacken",
+     "Wolfsburg"
+    ],
+    "dev_validation": [
+     "Camargue_FR",
+     "Chicago",
+     "Elmau",
+     "Solsona_ES"
+    ]
+   },
+   "counts": {
+    "dev_calibration": {
+     "images": 57,
+     "small_vehicles_expert_obbs": 53384
+    },
+    "dev_validation": {
+     "images": 24,
+     "small_vehicles_expert_obbs": 4147
+    }
+   }
+  }
+ },
+ "buckets": {
+  "pilot_usability": {
+   "staged_allocation_key": "pilot_usability",
+   "mode": "pilot",
+   "allowed_partitions": [
+    "cowc_dev_feedback"
+   ],
+   "record_partition": "pilot_excluded",
+   "policy_training": false,
+   "formal_analysis": false,
+   "use": "GUI usability + timing only; drawn from dev mosaics; EXCLUDED from formal analysis, learning curves and policy updates",
+   "tiles": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_14848_1536",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_17920_3584",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_1024_5632",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_9216_0",
+    "Toronto_ISPRS_03553_patch_3072_2560",
+    "Toronto_ISPRS_03553_patch_4608_10752",
+    "Toronto_ISPRS_03559_patch_1024_3072",
+    "Toronto_ISPRS_03559_patch_512_2048"
+   ],
+   "n_tiles": 8,
+   "n_vehicles_cowc_dots": 160,
+   "by_mosaic_tiles_vehicles": {
+    "Toronto_ISPRS_03553": [
+     2,
+     77
+    ],
+    "Toronto_ISPRS_03559": [
+     2,
+     60
+    ],
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001": [
+     2,
+     4
+    ],
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003": [
+     2,
+     19
+    ]
+   }
+  },
+  "cowc_reference_utah": {
+   "staged_allocation_key": "cowc_reference_utah",
+   "mode": "blinded_reference",
+   "allowed_partitions": [
+    "cowc_eval_cross_domain"
+   ],
+   "record_partition": "from_source",
+   "policy_training": false,
+   "formal_analysis": true,
+   "use": "independent cross-domain blinded reference geometry",
+   "tiles": [
+    "Utah_AGRC_12TVK220980-CROP_patch_1536_6144",
+    "Utah_AGRC_12TVK220980-CROP_patch_2048_1024",
+    "Utah_AGRC_12TVK220980-CROP_patch_3072_0",
+    "Utah_AGRC_12TVK220980-CROP_patch_3584_6144",
+    "Utah_AGRC_12TVK220980-CROP_patch_4096_5632",
+    "Utah_AGRC_12TVK220980-CROP_patch_6144_5120",
+    "Utah_AGRC_12TVL120100-CROP_patch_3072_3584",
+    "Utah_AGRC_12TVL120100-CROP_patch_3072_4096",
+    "Utah_AGRC_12TVL120100-CROP_patch_4096_2560",
+    "Utah_AGRC_12TVL120100-CROP_patch_4096_3584",
+    "Utah_AGRC_12TVL120100-CROP_patch_4096_4096",
+    "Utah_AGRC_12TVL120100-CROP_patch_7680_4096",
+    "Utah_AGRC_12TVL160640-CROP_patch_2048_2048",
+    "Utah_AGRC_12TVL160640-CROP_patch_3584_1536",
+    "Utah_AGRC_12TVL160640-CROP_patch_4096_5120",
+    "Utah_AGRC_12TVL160640-CROP_patch_4096_5632",
+    "Utah_AGRC_12TVL160640-CROP_patch_4608_5120",
+    "Utah_AGRC_12TVL160640-CROP_patch_5632_6656",
+    "Utah_AGRC_12TVL160660-CROP_patch_0_4608",
+    "Utah_AGRC_12TVL160660-CROP_patch_2048_4608",
+    "Utah_AGRC_12TVL160660-CROP_patch_3072_512",
+    "Utah_AGRC_12TVL160660-CROP_patch_4608_0",
+    "Utah_AGRC_12TVL160660-CROP_patch_512_1536",
+    "Utah_AGRC_12TVL160660-CROP_patch_512_4096",
+    "Utah_AGRC_12TVL180140_patch_10240_7680",
+    "Utah_AGRC_12TVL180140_patch_10240_8192",
+    "Utah_AGRC_12TVL180140_patch_11264_8192",
+    "Utah_AGRC_12TVL180140_patch_5632_11264",
+    "Utah_AGRC_12TVL180140_patch_6144_8704",
+    "Utah_AGRC_12TVL180140_patch_8192_9728",
+    "Utah_AGRC_12TVL200180_patch_11776_4608",
+    "Utah_AGRC_12TVL200180_patch_12800_9728",
+    "Utah_AGRC_12TVL200180_patch_4096_0",
+    "Utah_AGRC_12TVL200180_patch_4096_5120",
+    "Utah_AGRC_12TVL200180_patch_4608_5632",
+    "Utah_AGRC_12TVL200180_patch_5120_5632",
+    "Utah_AGRC_12TVL220180-CROP_patch_2048_5120",
+    "Utah_AGRC_12TVL220180-CROP_patch_3072_1024",
+    "Utah_AGRC_12TVL220180-CROP_patch_3072_1536",
+    "Utah_AGRC_12TVL220180-CROP_patch_3072_2048",
+    "Utah_AGRC_12TVL220180-CROP_patch_3584_512",
+    "Utah_AGRC_12TVL220180-CROP_patch_4096_1536",
+    "Utah_AGRC_12TVL220360-CROP_patch_5120_0",
+    "Utah_AGRC_12TVL220360-CROP_patch_5632_1024",
+    "Utah_AGRC_12TVL220360-CROP_patch_5632_3584",
+    "Utah_AGRC_12TVL220360-CROP_patch_5632_4608",
+    "Utah_AGRC_12TVL220360-CROP_patch_6144_3072",
+    "Utah_AGRC_12TVL220360-CROP_patch_6144_3584",
+    "Utah_AGRC_12TVL240120_patch_12288_7680",
+    "Utah_AGRC_12TVL240120_patch_2048_10240",
+    "Utah_AGRC_12TVL240120_patch_4608_7680",
+    "Utah_AGRC_12TVL240120_patch_8192_3072",
+    "Utah_AGRC_12TVL240120_patch_9216_8704",
+    "Utah_AGRC_12TVL240120_patch_9728_10240"
+   ],
+   "n_tiles": 54,
+   "n_vehicles_cowc_dots": 1356,
+   "by_mosaic_tiles_vehicles": {
+    "Utah_AGRC_12TVK220980-CROP": [
+     6,
+     135
+    ],
+    "Utah_AGRC_12TVL120100-CROP": [
+     6,
+     26
+    ],
+    "Utah_AGRC_12TVL160640-CROP": [
+     6,
+     272
+    ],
+    "Utah_AGRC_12TVL160660-CROP": [
+     6,
+     101
+    ],
+    "Utah_AGRC_12TVL180140": [
+     6,
+     154
+    ],
+    "Utah_AGRC_12TVL200180": [
+     6,
+     205
+    ],
+    "Utah_AGRC_12TVL220180-CROP": [
+     6,
+     48
+    ],
+    "Utah_AGRC_12TVL220360-CROP": [
+     6,
+     161
+    ],
+    "Utah_AGRC_12TVL240120": [
+     6,
+     254
+    ]
+   }
+  },
+  "cowc_reference_within_domain": {
+   "staged_allocation_key": "cowc_reference_heldout_dev_mosaics",
+   "mode": "blinded_reference",
+   "allowed_partitions": [
+    "cowc_eval_within_domain"
+   ],
+   "record_partition": "from_source",
+   "policy_training": false,
+   "formal_analysis": true,
+   "use": "independent within-domain blinded reference geometry (Toronto 03747, Selwyn LEFT 0004)",
+   "tiles": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_0_3584",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_0_6144",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_10752_8192",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_4608_4096",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_6656_2048",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_6656_9216",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_7168_7680",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_8192_3584",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_8192_9728",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_8704_5632",
+    "Toronto_ISPRS_03747_patch_1536_2560",
+    "Toronto_ISPRS_03747_patch_2048_3072",
+    "Toronto_ISPRS_03747_patch_2048_7168",
+    "Toronto_ISPRS_03747_patch_2560_7168",
+    "Toronto_ISPRS_03747_patch_3072_8704",
+    "Toronto_ISPRS_03747_patch_3584_1024",
+    "Toronto_ISPRS_03747_patch_4608_8192",
+    "Toronto_ISPRS_03747_patch_5120_0",
+    "Toronto_ISPRS_03747_patch_5632_0",
+    "Toronto_ISPRS_03747_patch_6656_1024"
+   ],
+   "n_tiles": 20,
+   "n_vehicles_cowc_dots": 362,
+   "by_mosaic_tiles_vehicles": {
+    "Toronto_ISPRS_03747": [
+     10,
+     282
+    ],
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004": [
+     10,
+     80
+    ]
+   }
+  },
+  "cowc_feedback_pool": {
+   "staged_allocation_key": "cowc_feedback_pool",
+   "mode": "dev_feedback",
+   "allowed_partitions": [
+    "cowc_dev_feedback"
+   ],
+   "record_partition": "cowc_dev_feedback",
+   "policy_training": true,
+   "formal_analysis": true,
+   "use": "real human feedback; the only records allowed to update the repair policy",
+   "tiles": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_11264_3072",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_11264_3584",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_13824_1536",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_14336_1024",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_14336_1536",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_14848_1024",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_14848_4096",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_15360_4608",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_15872_2560",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_17920_3072",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_18432_2048",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_18432_5632",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_18944_2048",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_18944_3072",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_18944_6144",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_18944_6656",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_6656_7680",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_8704_3584",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_8704_9728",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_9216_3584",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_1024_1536",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_1024_6656",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_11264_512",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_11776_0",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_11776_512",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_13824_5632",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_1536_5120",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_2048_1536",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_2048_6656",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_3072_3072",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_3072_512",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_4096_3072",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_4096_5120",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_4608_1024",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_5120_1024",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_512_1536",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_6144_1024",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_6656_6656",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_7168_6144",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_7680_4096",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_7680_512",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_7680_6144",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_8704_0",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_8704_512",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003_patch_9216_512",
+    "Toronto_ISPRS_03553_patch_0_2560",
+    "Toronto_ISPRS_03553_patch_0_3584",
+    "Toronto_ISPRS_03553_patch_0_5632",
+    "Toronto_ISPRS_03553_patch_1024_0",
+    "Toronto_ISPRS_03553_patch_1024_2048",
+    "Toronto_ISPRS_03553_patch_2560_0",
+    "Toronto_ISPRS_03553_patch_2560_4096",
+    "Toronto_ISPRS_03553_patch_2560_5632",
+    "Toronto_ISPRS_03553_patch_3072_10752",
+    "Toronto_ISPRS_03553_patch_3072_3584",
+    "Toronto_ISPRS_03553_patch_3072_8192",
+    "Toronto_ISPRS_03553_patch_3072_9728",
+    "Toronto_ISPRS_03553_patch_3584_4608",
+    "Toronto_ISPRS_03553_patch_3584_512",
+    "Toronto_ISPRS_03553_patch_4096_3072",
+    "Toronto_ISPRS_03553_patch_4096_4608",
+    "Toronto_ISPRS_03553_patch_4096_6144",
+    "Toronto_ISPRS_03553_patch_4608_3584",
+    "Toronto_ISPRS_03553_patch_4608_5632",
+    "Toronto_ISPRS_03553_patch_5632_10240",
+    "Toronto_ISPRS_03553_patch_5632_8704",
+    "Toronto_ISPRS_03553_patch_6144_1024",
+    "Toronto_ISPRS_03553_patch_6144_1536",
+    "Toronto_ISPRS_03553_patch_6144_8192",
+    "Toronto_ISPRS_03553_patch_6656_9216",
+    "Toronto_ISPRS_03559_patch_0_1024",
+    "Toronto_ISPRS_03559_patch_0_2560",
+    "Toronto_ISPRS_03559_patch_0_3072",
+    "Toronto_ISPRS_03559_patch_1024_2560",
+    "Toronto_ISPRS_03559_patch_1024_3584",
+    "Toronto_ISPRS_03559_patch_2048_10240",
+    "Toronto_ISPRS_03559_patch_2048_3072",
+    "Toronto_ISPRS_03559_patch_2048_4608",
+    "Toronto_ISPRS_03559_patch_2048_7168",
+    "Toronto_ISPRS_03559_patch_2560_1024",
+    "Toronto_ISPRS_03559_patch_2560_512",
+    "Toronto_ISPRS_03559_patch_3584_3584",
+    "Toronto_ISPRS_03559_patch_3584_4608",
+    "Toronto_ISPRS_03559_patch_4096_1024",
+    "Toronto_ISPRS_03559_patch_4096_3072",
+    "Toronto_ISPRS_03559_patch_4608_4096",
+    "Toronto_ISPRS_03559_patch_4608_6656",
+    "Toronto_ISPRS_03559_patch_5120_7680",
+    "Toronto_ISPRS_03559_patch_512_1536",
+    "Toronto_ISPRS_03559_patch_512_3584",
+    "Toronto_ISPRS_03559_patch_512_512",
+    "Toronto_ISPRS_03559_patch_5632_4608",
+    "Toronto_ISPRS_03559_patch_6144_1024",
+    "Toronto_ISPRS_03559_patch_6144_1536",
+    "Toronto_ISPRS_03559_patch_6656_5120"
+   ],
+   "n_tiles": 95,
+   "n_vehicles_cowc_dots": 961,
+   "by_mosaic_tiles_vehicles": {
+    "Toronto_ISPRS_03553": [
+     25,
+     339
+    ],
+    "Toronto_ISPRS_03559": [
+     25,
+     540
+    ],
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001": [
+     20,
+     37
+    ],
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003": [
+     25,
+     45
+    ]
+   }
+  },
+  "iaa_repeat": {
+   "staged_allocation_key": "iaa_repeat",
+   "mode": "blinded_reference",
+   "allowed_partitions": [
+    "cowc_eval_within_domain",
+    "cowc_eval_cross_domain"
+   ],
+   "record_partition": "from_source",
+   "policy_training": false,
+   "formal_analysis": true,
+   "use": "second blinded pass of 12 reference tiles (self-consistency, >= 7 days later); never replaces pass p1; never trains",
+   "tiles": [
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_10752_8192",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_4608_4096",
+    "Utah_AGRC_12TVL120100-CROP_patch_3072_4096",
+    "Utah_AGRC_12TVL120100-CROP_patch_7680_4096",
+    "Utah_AGRC_12TVL160660-CROP_patch_512_4096",
+    "Utah_AGRC_12TVL180140_patch_10240_8192",
+    "Utah_AGRC_12TVL220180-CROP_patch_2048_5120",
+    "Utah_AGRC_12TVL220180-CROP_patch_3072_1536",
+    "Utah_AGRC_12TVL220180-CROP_patch_3072_2048",
+    "Utah_AGRC_12TVL220360-CROP_patch_5632_3584",
+    "Utah_AGRC_12TVL240120_patch_2048_10240",
+    "Utah_AGRC_12TVL240120_patch_9216_8704"
+   ],
+   "n_tiles": 12,
+   "n_vehicles_cowc_dots": 217,
+   "by_mosaic_tiles_vehicles": {
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004": [
+     2,
+     25
+    ],
+    "Utah_AGRC_12TVL120100-CROP": [
+     2,
+     12
+    ],
+    "Utah_AGRC_12TVL160660-CROP": [
+     1,
+     21
+    ],
+    "Utah_AGRC_12TVL180140": [
+     1,
+     49
+    ],
+    "Utah_AGRC_12TVL220180-CROP": [
+     3,
+     14
+    ],
+    "Utah_AGRC_12TVL220360-CROP": [
+     1,
+     49
+    ],
+    "Utah_AGRC_12TVL240120": [
+     2,
+     47
+    ]
+   }
+  },
+  "eagle_human_verification": {
+   "staged_allocation_key": null,
+   "mode": "eagle_verification",
+   "allowed_partitions": [
+    "eagle_authorized_dev"
+   ],
+   "record_partition": "eagle_authorized_dev",
+   "policy_training": false,
+   "formal_analysis": true,
+   "use": "real human timing + agreement of verified geometry vs existing EAGLE expert OBBs (calibrates the simulated cost model 1 vs 4); never trains; no relabelling of new EAGLE images",
+   "tiles": [
+    "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__512_1024",
+    "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__1024_512",
+    "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__1536_512",
+    "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__0_1024",
+    "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__1024_0"
+   ],
+   "n_tiles": 5,
+   "n_vehicles_expert_obbs": 77
+  },
+  "eagle_blinded_agreement": {
+   "staged_allocation_key": null,
+   "mode": "blinded_reference",
+   "allowed_partitions": [
+    "eagle_authorized_dev"
+   ],
+   "record_partition": "eagle_authorized_dev",
+   "policy_training": false,
+   "formal_analysis": true,
+   "use": "human-vs-expert geometric agreement (reference noise floor) on already expert-annotated tiles; never trains",
+   "tiles": [
+    "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__2048_1024",
+    "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__2048_512",
+    "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__2048_512",
+    "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__512_512",
+    "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__1536_1024",
+    "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__2048_0"
+   ],
+   "n_tiles": 6,
+   "n_vehicles_expert_obbs": 58
+  }
+ },
+ "audit_summary": {
+  "exact_duplicate_images": 0,
+  "near_duplicate_lattice_tiles_across_mosaics": 0,
+  "geographic_overlap_flagged_pairs": 0,
+  "geo_flag_threshold_inliers": 193,
+  "max_same_city_inliers": 43,
+  "min_positive_control_inliers": 969,
+  "allocated_tiles_non_lattice": 0,
+  "allocated_overlapping_tile_pairs": 0,
+  "allocated_object_ids_unique": true,
+  "vaihingen_duplicates_with_train": 0
+ }
+}

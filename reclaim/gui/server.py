@@ -156,12 +156,12 @@ if __name__ == "__main__":
     ap.add_argument("--readonly", action="store_true", help="view only: feedback, repairs and policy updates disabled")
     # ---- RECLAIM v3 controlled human-verification system (see reports/RECLAIM_V3_HUMAN_PROTOCOL.md) ----
     ap.add_argument("--bucket", default=None, help="v3: frozen campaign bucket (cowc_feedback_pool, cowc_reference_utah, "
-                    "cowc_reference_heldout_dev_mosaics, pilot_usability, iaa_repeat, eagle_human_verification, eagle_blinded_agreement)")
+                    "cowc_reference_within_domain, pilot_usability, iaa_repeat, eagle_human_verification, eagle_blinded_agreement); "
+                    "tiles and partitions come ONLY from manifests/canonical_partitions.json (no override flags)")
     ap.add_argument("--round", dest="round_id", default="R1", help="v3: feedback round id (one immutable log per bucket/round/pass)")
     ap.add_argument("--pass-id", default=None, help="v3: annotation pass (default p1; iaa_repeat bucket uses iaa_repeat)")
     ap.add_argument("--session-mode", default=None, help="v3: optional; must equal the bucket's frozen mode (or eval_audit for non-blinded buckets)")
     ap.add_argument("--blinded-reference", action="store_true", help="v3: assert that the bucket is a blinded reference bucket")
-    ap.add_argument("--staged-manifest", default=None, help="v3: manifests/cowc_v3_staged_manifest.json (default)")
     ap.add_argument("--annotator", default="bridgit")
     a = ap.parse_args()
     if a.bucket:
@@ -169,7 +169,7 @@ if __name__ == "__main__":
         from agent.core_v3 import BUCKET_MODES
         if a.blinded_reference and BUCKET_MODES.get(a.bucket) != "blinded_reference":
             raise SystemExit(f"--blinded-reference given but bucket {a.bucket} is not a blinded reference bucket")
-        serve_v3(a.port, a.bucket, a.round_id, a.staged_manifest, not a.no_sam, annotator=a.annotator, pass_id=a.pass_id,
+        serve_v3(a.port, a.bucket, a.round_id, None, not a.no_sam, annotator=a.annotator, pass_id=a.pass_id,
                  session_mode=a.session_mode)
         raise SystemExit(0)
     serve(a.port, a.pool, not a.no_sam, diagnose_pool=a.diagnose_pool, dataset_dir=a.lr_output_dir, gsd_cm=a.gsd_cm,

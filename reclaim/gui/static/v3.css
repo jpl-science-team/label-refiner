@@ -14,4 +14,4 @@ button.primary{background:#2563eb}button:hover{filter:brightness(1.2)}.btns{disp
 .ctbl{width:100%;border-collapse:collapse;font-size:12px}.ctbl td{padding:2px 4px;border-bottom:1px solid #374151;cursor:pointer}
 .ctbl tr.top td{color:#86efac}.ctbl tr.sel td{background:#1e3a8a}
 .edit{background:#111827;border:1px solid #2563eb;border-radius:5px;padding:6px;margin:6px 0}
-.help{margin-top:4px}
+.help{margin-top:4px}.canon{padding:4px 12px;background:#064e3b;color:#d1fae5;font-size:12px;font-family:ui-monospace,monospace;white-space:normal}

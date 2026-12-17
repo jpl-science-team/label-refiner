@@ -98,7 +98,10 @@ def serve_v3(port=8765, bucket="cowc_feedback_pool", round_id="R1", staged_manif
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         return httpd, agent, token
     s = agent.summary()
+    c = s["canonical"]
     print(f"[RECLAIM v3] bucket={s['bucket']} mode={s['session_mode']} blinded={s['blinded']} round={s['round_id']} pass={s['pass_id']} "
           f"tiles={s['tiles']} log={s['log']} policy={s['policy']}", flush=True)
+    print(f"[RECLAIM v3] canonical partition manifest {c['manifest_version']} sha256={c['sha256']} partition={c['canonical_partition']} "
+          f"loaded source mosaics={s['tile_source_mosaics']} quarantined_skipped={s['quarantined_records_skipped']}", flush=True)
     print(f"RECLAIM v3 Human Verification on http://127.0.0.1:{port}/?token={token}", flush=True)
     httpd.serve_forever()

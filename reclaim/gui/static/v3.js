@@ -116,6 +116,8 @@ addEventListener("keydown", e => { if (e.target.tagName === "SELECT" || e.target
   if (e.key === "+" || e.key === "=") return startEdit("add");
   if (e.key === "Tab" && T) { e.preventDefault(); const wo = T.work_order; if (wo.length) select(wo[(wo.indexOf(sel) + 1) % wo.length]); } });
 (async () => { S = await api("/api/v3/session"); $("bucketBadge").textContent = S.bucket + " · " + S.round_id + "/" + S.pass_id; $("modeBadge").textContent = S.session_mode;
+  const C0 = S.canonical; $("canonBanner").textContent = "CANONICAL PARTITION: " + C0.canonical_partition + "  ·  allowed source mosaics: " + C0.allowed_source_mosaics.join(", ")
+    + "  ·  loaded: " + S.tile_source_mosaics.join(", ") + "  ·  manifest " + C0.manifest_version + " sha256 " + C0.sha256_short + "  ·  policy training: " + (C0.policy_training ? "YES" : "NO") + (C0.formal_analysis ? "" : "  ·  EXCLUDED FROM FORMAL ANALYSIS");
   document.querySelectorAll(".dev").forEach(x => x.classList.toggle("hidden", S.blinded)); document.querySelectorAll(".blind").forEach(x => x.classList.toggle("hidden", !S.blinded));
   $("blindBadge").classList.toggle("hidden", !S.blinded); $("policyBadge").textContent = S.blinded ? "policy hidden" : "policy " + S.policy.neural;
   if (S.blinded) { $("orderSel").value = "alpha"; $("orderSel").disabled = true; }

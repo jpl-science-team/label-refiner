@@ -29,15 +29,15 @@ def synth_tiles(tmp, specs):
 
 def dev_agent(tmp, round_id="R1", tiles=None):
     from agent.core_v3 import AgentV3
-    tiles = tiles or synth_tiles(tmp, [("cowc15__Toronto_ISPRS_1_patch_0_0", "Toronto_ISPRS", "Toronto_ISPRS_1", "cowc_dev_feedback", 5),
-                                       ("cowc15__Selwyn_LINZ_2_patch_0_512", "Selwyn_LINZ", "Selwyn_LINZ_2", "cowc_dev_feedback", 4)])
+    tiles = tiles or synth_tiles(tmp, [("cowc15__Toronto_ISPRS_03553_patch_0_0", "Toronto_ISPRS", "Toronto_ISPRS_03553", "cowc_dev_feedback", 5),
+                                       ("cowc15__Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001_patch_0_512", "Selwyn_LINZ", "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001", "cowc_dev_feedback", 4)])
     return AgentV3("cowc_feedback_pool", round_id, workdir=tmp / "wd", use_sam=False, tiles=tiles)
 
 
 def ref_agent(tmp, bucket="cowc_reference_utah", tiles=None):
     from agent.core_v3 import AgentV3
-    tiles = tiles or synth_tiles(tmp, [("cowc15__Utah_AGRC_A_patch_0_0", "Utah_AGRC", "Utah_AGRC_A", "cowc_eval_fresh", 4),
-                                       ("cowc15__Utah_AGRC_B_patch_512_0", "Utah_AGRC", "Utah_AGRC_B", "cowc_eval_fresh", 3)])
+    tiles = tiles or synth_tiles(tmp, [("cowc15__Utah_AGRC_12TVL180140_patch_0_0", "Utah_AGRC", "Utah_AGRC_12TVL180140", "cowc_eval_cross_domain", 4),
+                                       ("cowc15__Utah_AGRC_12TVL200180_patch_512_0", "Utah_AGRC", "Utah_AGRC_12TVL200180", "cowc_eval_cross_domain", 3)])
     return AgentV3(bucket, "R1", workdir=tmp / "wd", use_sam=False, tiles=tiles)
 
 
@@ -137,14 +137,11 @@ def test_blinded_reference_hides_agent_information_and_never_trains(tmp_path):
         b.policy_update()
     with pytest.raises(BlindedViolation):
         AgentV3("cowc_reference_utah", "R1", workdir=tmp_path / "wd", use_sam=False, tiles=b.tiles, session_mode="dev_feedback")
-    # Utah data opened in a dev bucket would still be blocked by the partition rule
+    # v3.1: Utah data can no longer even be OPENED in a dev bucket (canonical per-mosaic partition, fail closed)
+    from partitions import PartitionViolation
     (tmp_path / "u2").mkdir()
-    d = dev_agent(tmp_path, "RX", tiles=ref_agent(tmp_path / "u2").tiles)
-    t2 = sorted(d.tiles)[0]
-    out = d.decide(t2, 0, "keep_original", timing={"active_ms": 1000, "t_decide_ms": 1000})
-    assert out["trainable"] is False
-    with pytest.raises(PolicyLeakError):
-        d.policy_update()
+    with pytest.raises(PartitionViolation):
+        dev_agent(tmp_path, "RX", tiles=ref_agent(tmp_path / "u2").tiles)
 
 
 def test_dev_feedback_records_full_candidate_vectors_and_timing(tmp_path):
@@ -214,7 +211,7 @@ def test_log_is_hash_chained_and_state_replays(tmp_path):
     a = dev_agent(tmp_path); tid = sorted(a.tiles)[0]
     a.decide(tid, 0, "keep_original", timing={"active_ms": 1}); a.decide(tid, 0, "quarantine", timing={"active_ms": 1})
     a.add_missing(tid, [200, 40, 30, 12, 0.0], timing={"active_ms": 1})
-    b = AgentV3("cowc_feedback_pool", "R1", workdir=tmp_path / "wd", use_sam=False, tiles=synth_tiles(tmp_path, [(tid, "Toronto_ISPRS", "Toronto_ISPRS_1", "cowc_dev_feedback", 5)]))
+    b = AgentV3("cowc_feedback_pool", "R1", workdir=tmp_path / "wd", use_sam=False, tiles=synth_tiles(tmp_path, [(tid, a.tiles[tid]["city"], a.tiles[tid]["source_image"], "cowc_dev_feedback", 5)]))
     assert b.status[(tid, 0)]["decision"] == "quarantine" and b.status[(tid, 0)]["supersedes"] == 0
     assert any(o["point_source"] == "human_added" for o in b.tiles[tid]["objects"])
     p = a.log.path; lines = p.read_text().splitlines(); lines[0] = lines[0].replace("keep_original", "approve_candidate"); p.write_text("\n".join(lines) + "\n")
@@ -257,7 +254,7 @@ def test_eval_human_rounds_smoke(tmp_path):
     assert {c["regime"]: c["spent_s"] <= 60 for c in full0} == {"full": True, "partial": True}
     p60 = {c["regime"]: c["n_records"] for c in full0}; assert p60["partial"] >= p60["full"]          # binary is cheaper per record
     st = res["full_supervision_by_stratum"]
-    assert set(st["by_source_image"]) == {"Utah_AGRC_A", "Utah_AGRC_B"} and set(st["by_city"]) == {"Utah_AGRC"} and st["by_imaging_condition"]
+    assert set(st["by_source_image"]) == {"Utah_AGRC_12TVL180140", "Utah_AGRC_12TVL200180"} and set(st["by_city"]) == {"Utah_AGRC"} and st["by_imaging_condition"]
     ci = st["complete_image_pooled"]; assert ci["fn_missing"] >= 2 and ci["fp"] >= 2           # missing + extra boxes counted
     assert "ci95_source_image_bootstrap" in st["pooled"]
     cva = res["corrections_vs_approvals"]; assert cva["corrections_only"]["n"] == 4 and cva["approvals_keeps_only"]["n"] == 5 and "matched_time" in cva

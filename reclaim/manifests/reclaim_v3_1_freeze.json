@@ -1,0 +1,380 @@
+{
+ "version": "reclaim_v3_1_freeze_amendment",
+ "written": "2026-12-17 16:23:57 -0500",
+ "authorized_by": [
+  "[t655u]"
+ ],
+ "written_before": "ANY real-human annotation (audit: zero real human feedback records exist on MosaGaming or the box)",
+ "amends": {
+  "file": "manifests/reclaim_v3_freeze.json",
+  "sha256": "3ab3439261c18f8297fee802d82367ea58aeed6529fdf009ea7f7e338b606883",
+  "kept_byte_exact": true
+ },
+ "superseded_sections": {
+  "dataset_partitions": "replaced by the canonical source-mosaic partitions below (v3 defined cowc_dev_feedback by CITY with source_mosaics=null, which is what let a city-level smoke-test manifest put Selwyn LEFT 0004 into cowc_feedback_pool)",
+  "campaign.buckets.cowc_reference_heldout_dev_mosaics": "renamed cowc_reference_within_domain (identical 20 tiles); the old name is refused",
+  "code_sha256": "superseded by code_sha256 below"
+ },
+ "unchanged": [
+  "initial_policy (v3_init artifacts byte-identical)",
+  "repair_procedures",
+  "campaign allocation (same 200 tiles)",
+  "session_protocol",
+  "acquisition",
+  "evaluation_criteria + decision rules H1-H6",
+  "feedback_efficiency",
+  "annotation_ablations a-f",
+  "eagle_weak_supervision_benchmark E0-E5 + point perturbation",
+  "cross_dataset_generalization incl. resolution study",
+  "downstream_evaluation",
+  "detector_training (NOT AUTHORIZED)",
+  "eagle_authorization_request (still PENDING)"
+ ],
+ "canonical_partition_manifest": {
+  "path": "manifests/canonical_partitions.json",
+  "sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+  "manifest_version": "v3.1-lock-1",
+  "enforcement_module": "partitions.py (pinned CANONICAL_SHA256)"
+ },
+ "dataset_partitions": {
+  "cowc_dev_feedback": {
+   "feedback_mode": true,
+   "policy_training": true,
+   "detector_training": true,
+   "detector_validation": false,
+   "annotation_evaluation": false,
+   "sealed": false,
+   "dataset": "COWC_Points_512/train",
+   "role": "Agent development and feedback (real human feedback; the ONLY data that may update the repair policy; pilot tiles are drawn from here but excluded)",
+   "source_mosaics": [
+    "Toronto_ISPRS_03553",
+    "Toronto_ISPRS_03559",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003"
+   ]
+  },
+  "cowc_eval_within_domain": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": false,
+   "annotation_evaluation": true,
+   "sealed": false,
+   "dataset": "COWC_Points_512/train",
+   "role": "Independent within-domain annotation evaluation (blinded reference only; never feedback, policy training or detector training)",
+   "source_mosaics": [
+    "Toronto_ISPRS_03747",
+    "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004"
+   ]
+  },
+  "cowc_eval_cross_domain": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": false,
+   "annotation_evaluation": true,
+   "sealed": false,
+   "dataset": "COWC_Points_512/train",
+   "role": "Independent cross-domain annotation evaluation (all nine authorized Utah mosaics; blinded reference only)",
+   "source_mosaics": [
+    "Utah_AGRC_12TVK220980-CROP",
+    "Utah_AGRC_12TVL120100-CROP",
+    "Utah_AGRC_12TVL160640-CROP",
+    "Utah_AGRC_12TVL160660-CROP",
+    "Utah_AGRC_12TVL180140",
+    "Utah_AGRC_12TVL200180",
+    "Utah_AGRC_12TVL220180-CROP",
+    "Utah_AGRC_12TVL220360-CROP",
+    "Utah_AGRC_12TVL240120"
+   ]
+  },
+  "cowc_detector_dev_val": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": true,
+   "annotation_evaluation": false,
+   "sealed": false,
+   "dataset": "COWC_Points_512/val",
+   "role": "Downstream detector development validation (Vaihingen); never feedback, policy training or detector training",
+   "source_mosaics": [
+    "Vaihingen_ISPRS_TOP_Mosaic_09cm_scaled_15cm_Gray",
+    "Vaihingen_ISPRS"
+   ],
+   "note": "'Vaihingen_ISPRS' is an alias for legacy v1 pool names (COWC_Vaihingen_ISPRS)"
+  },
+  "sealed_final_eval": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": false,
+   "annotation_evaluation": false,
+   "sealed": true,
+   "role": "Sealed final evaluation: never loaded without a new canonical manifest version explicitly authorized by Bridgit",
+   "cowc_sealed_markers": [
+    "Potsdam",
+    "Columbus"
+   ],
+   "cowc_scenes": [
+    "Potsdam_ISPRS (COWC test split)",
+    "Columbus_CSUAV_AFRL (COWC test split)"
+   ],
+   "eagle": "reserved EAGLE final-test imagery = every geo group of eagle-audit optional_final_test.csv EXCEPT MUC_region (previously accessed); file contents NOT opened",
+   "eagle_excluded_previously_accessed_geo_groups": [
+    "MUC_region"
+   ]
+  },
+  "eagle_authorized_dev": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": false,
+   "annotation_evaluation": false,
+   "sealed": false,
+   "dataset": "EAGLE (3 already-authorized dev images, geo group MUC_region)",
+   "source_images": [
+    "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+    "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+    "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG"
+   ],
+   "geo_group": "MUC_region",
+   "role": "already-accessed EAGLE dev images: simulated v3_init pre-training + the small EAGLE human verification / blinded agreement subsets; excluded from every EAGLE final-test claim",
+   "simulated_policy_pretraining": true,
+   "excluded_from_final_test": true
+  },
+  "eagle_pending_authorization": {
+   "feedback_mode": false,
+   "policy_training": false,
+   "detector_training": false,
+   "detector_validation": false,
+   "annotation_evaluation": false,
+   "sealed": false,
+   "loadable": false,
+   "role": "EAGLE dev images awaiting Bridgit's explicit approval (manifest rows only were read; no image opened); loading raises PendingAuthorizationError",
+   "images_by_proposed_role": {
+    "dev_calibration": [
+     "2010-10-11-Ungarn-mitte-yp3x0150.jpg",
+     "2010-10-11-Ungarn-rechts-yr7e0151.jpg",
+     "2011-10-03-Crowd-bonn2011_gsd_200_N0100.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0002.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0009.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0027.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0098.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0141.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-mitte-N0166.jpg",
+     "2013-06-28-Stuttgart-Feuerwehr-rechts-R0153.jpg",
+     "2015-04-22-Kitzingen-mitte-4K0G0036.JPG",
+     "2015-11-04-Magdeburg-L-L0504.jpg",
+     "2015-11-04-Magdeburg-L-L0606.jpg",
+     "2015-11-04-Magdeburg-L-L1199.jpg",
+     "2015-11-04-Magdeburg-L-L1251.jpg",
+     "2015-11-04-Magdeburg-L-L1514.jpg",
+     "2015-11-04-Magdeburg-R-R0510.jpg",
+     "2015-11-04-Magdeburg-R-R0780.jpg",
+     "2015-11-04-Magdeburg-R-R1482.jpg",
+     "2015-11-04-Magdeburg-R-R1530.jpg",
+     "2015-11-04-Magdeburg-R-R1565.jpg",
+     "2016-08-02-wolfsburg-links-L0028.jpg",
+     "2016-08-02-wolfsburg-links-L0033.jpg",
+     "2016-08-02-wolfsburg-links-L0060.jpg",
+     "2016-08-02-wolfsburg-links-L0078.jpg",
+     "2016-08-02-wolfsburg-links-L0101.jpg",
+     "2016-08-02-wolfsburg-links-L0115.jpg",
+     "2016-08-02-wolfsburg-links-L0128.jpg",
+     "2016-08-02-wolfsburg-links-L0131.jpg",
+     "2016-08-02-wolfsburg-links-L0133.jpg",
+     "2016-08-02-wolfsburg-links-L0150.jpg",
+     "2016-08-02-wolfsburg-links-L0169.jpg",
+     "2016-08-02-wolfsburg-rechts-R0030.jpg",
+     "2016-08-02-wolfsburg-rechts-R0035.jpg",
+     "2016-08-02-wolfsburg-rechts-R0042.jpg",
+     "2016-08-02-wolfsburg-rechts-R0044.jpg",
+     "2016-08-02-wolfsburg-rechts-R0060.jpg",
+     "2016-08-02-wolfsburg-rechts-R0081.jpg",
+     "2016-08-02-wolfsburg-rechts-R0133.jpg",
+     "2016-08-02-wolfsburg-rechts-R0134.jpg",
+     "2016-08-02-wolfsburg-rechts-R0147.jpg",
+     "2016-08-02-wolfsburg-rechts-R0156.jpg",
+     "2016-08-02-wolfsburg-rechts-R0164.jpg",
+     "2016-08-04-wacken-Satz3-links-L0036.jpg",
+     "2016-08-04-wacken-Satz3-links-L0214.jpg",
+     "2016-08-04-wacken-Satz3-links-L0451.jpg",
+     "2016-08-04-wacken-Satz3-links-L0535.jpg",
+     "2016-08-04-wacken-Satz3-links-L0667.jpg",
+     "2016-08-04-wacken-Satz3-rechts-R0568.jpg",
+     "2016-08-04-wacken-Satz3-rechts-R0606.jpg",
+     "2016-08-04-wacken-Satz3-rechts-R0648.jpg",
+     "2016-08-04-wacken-Satz3-rechts-R0678.jpg",
+     "2018-04-28-HySpex-Kaufbeuren-mitte-4K0G0013_invorstudie_aber_mit_allen_klassen.JPG",
+     "2018-04-28-HySpex-Kaufbeuren-mitte-4K0G0165_invorstudie_aber_mit_allen_klassen.JPG",
+     "2018-05-07-HySpex-Augsburg--mitte-4K0G0141_invorstudie_aber_mit_allen_klassen.JPG",
+     "2018-05-07-HySpex-Augsburg--mitte-4K0G0474_invorstudie_aber_mit_allen_klassen.JPG",
+     "2018-05-07-HySpex-Augsburg--mitte-4K0G0493_invorstudie_aber_mit_allen_klassen.JPG"
+    ],
+    "dev_validation": [
+     "2007-06-23-Camargue-mitte-YP3X0010.JPG",
+     "2007-06-23-Camargue-mitte-YP3X0027.JPG",
+     "2007-06-23-Camargue-mitte-YP3X0050.JPG",
+     "2007-06-23-Camargue-mitte-YP3X0098.JPG",
+     "2014-07-25-Chicago--links-F0019.jpg",
+     "2014-07-25-Chicago--links-F0046.jpg",
+     "2014-07-25-Chicago--mitte-S0039.jpg",
+     "2014-07-25-Chicago--mitte-S0268.jpg",
+     "2014-07-25-Chicago--mitte-S0310.jpg",
+     "2014-07-25-Chicago--mitte-S0625.jpg",
+     "2014-07-25-Chicago--mitte-S0969.jpg",
+     "2014-07-25-Chicago--mitte-S1053.jpg",
+     "2014-07-25-Chicago--rechts-R0500.jpg",
+     "2015-03-25-Elmau-mitte-4K0G0001.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0014.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0026.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0042.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0051.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0320.JPG",
+     "2015-03-25-Elmau-mitte-4K0G0446.JPG",
+     "2016-02-PHAROS_SOLOSNA-2016-03-01-Solsona-links-L0100.jpg",
+     "2016-02-PHAROS_SOLOSNA-2016-03-01-Solsona-rechts-R0079.jpg",
+     "2016-02-PHAROS_SOLOSNA-2016-03-02-Solsona-links-L0108.jpg",
+     "2016-02-PHAROS_SOLOSNA-2016-03-02-Solsona-rechts-R0011.jpg"
+    ]
+   },
+   "proposed_use": {
+    "dev_calibration": "EAGLE training / policy-development pool for E0-E5",
+    "dev_validation": "held-out expert evaluation for E0-E5 and COWC->EAGLE transfer"
+   },
+   "geo_groups_by_proposed_role": {
+    "dev_calibration": [
+     "Augsburg",
+     "Bonn",
+     "Hungary",
+     "Kaufbeuren",
+     "Kitzingen",
+     "Magdeburg",
+     "Stuttgart",
+     "Wacken",
+     "Wolfsburg"
+    ],
+    "dev_validation": [
+     "Camargue_FR",
+     "Chicago",
+     "Elmau",
+     "Solsona_ES"
+    ]
+   }
+  }
+ },
+ "bucket_partitions": {
+  "pilot_usability": {
+   "mode": "pilot",
+   "allowed_partitions": [
+    "cowc_dev_feedback"
+   ],
+   "record_partition": "pilot_excluded",
+   "policy_training": false,
+   "formal_analysis": false,
+   "n_tiles": 8
+  },
+  "cowc_reference_utah": {
+   "mode": "blinded_reference",
+   "allowed_partitions": [
+    "cowc_eval_cross_domain"
+   ],
+   "record_partition": "from_source",
+   "policy_training": false,
+   "formal_analysis": true,
+   "n_tiles": 54
+  },
+  "cowc_reference_within_domain": {
+   "mode": "blinded_reference",
+   "allowed_partitions": [
+    "cowc_eval_within_domain"
+   ],
+   "record_partition": "from_source",
+   "policy_training": false,
+   "formal_analysis": true,
+   "n_tiles": 20
+  },
+  "cowc_feedback_pool": {
+   "mode": "dev_feedback",
+   "allowed_partitions": [
+    "cowc_dev_feedback"
+   ],
+   "record_partition": "cowc_dev_feedback",
+   "policy_training": true,
+   "formal_analysis": true,
+   "n_tiles": 95
+  },
+  "iaa_repeat": {
+   "mode": "blinded_reference",
+   "allowed_partitions": [
+    "cowc_eval_within_domain",
+    "cowc_eval_cross_domain"
+   ],
+   "record_partition": "from_source",
+   "policy_training": false,
+   "formal_analysis": true,
+   "n_tiles": 12
+  },
+  "eagle_human_verification": {
+   "mode": "eagle_verification",
+   "allowed_partitions": [
+    "eagle_authorized_dev"
+   ],
+   "record_partition": "eagle_authorized_dev",
+   "policy_training": false,
+   "formal_analysis": true,
+   "n_tiles": 5
+  },
+  "eagle_blinded_agreement": {
+   "mode": "blinded_reference",
+   "allowed_partitions": [
+    "eagle_authorized_dev"
+   ],
+   "record_partition": "eagle_authorized_dev",
+   "policy_training": false,
+   "formal_analysis": true,
+   "n_tiles": 6
+  }
+ },
+ "detector_training_imagery_rule": "when detector training is authorized: COWC training imagery only from cowc_dev_feedback mosaics; validation only Vaihingen (cowc_detector_dev_val); annotation-evaluation mosaics and sealed sets never enter training (experiments/v3/export_detector_lists.py)",
+ "quarantine": {
+  "manifest": "quarantine/QUARANTINE_MANIFEST.json",
+  "sha256": "35e3e5ade4ec1157cb1e096df9d8a46f483052fb005d571a940d07e8cc274c23"
+ },
+ "partition_audit": {
+  "report": "reports/partition_audit_v3_1.json",
+  "sha256": "f572ba1e81968165b4fa184d401558cba2441c5f0ed044405f470fa5501f1116"
+ },
+ "live_ranker": {
+  "class": "NeuralRankerV3",
+  "auxiliary_quality_head": false,
+  "auto_accept": false,
+  "artifacts": {
+   "v3_init_neural.pt": "50a2b791555a5643fc32901f8ce0f6ca7cc8876b5e5c01c8b62613b4e39f0ec6",
+   "v3_init_logistic.json": "6d9b2d0e320f69316440ff08076b2e91886eb929ea412b3e558e6ad30c67e666",
+   "eagle_init_training_set.npz": "c13a734f02752dc995942dec8b2db599dd67bb1ba24ed0ad9ad4fd6e0eb7256c"
+  }
+ },
+ "code_sha256": {
+  "partitions.py": "6b3b54ddaff7a531b4b019313bd320abbd77d1c3925c1fdab2dabf6468bfa8dd",
+  "agent/core_v3.py": "7beac24df0e4102205a15cc84285c6e5e0a204ea036430e89caa98e738e3c5b1",
+  "agent/core.py": "72d7e6b245a090069f9f56e551d77b46d39bc02717786e879a3653e0e42baddd",
+  "gui/server.py": "549b7a2e768aa8b305aa2611cab8b4530a1e534e78c2024fa3c52d6704e16f73",
+  "gui/server_v3.py": "6cd644c9e5492f8af922d1047d275362bd8b700472abcec2863e0db6c2c968ef",
+  "gui/static/v3.js": "ea6af90e4bfe81ef27573a862f28027794d7e8de0ae05e4e3ae4346420c9619e",
+  "gui/static/v3.html": "f1ef0d07f11e130a0e556dccb5756baef22232351c09380231e0d2971b7af39f",
+  "gui/static/v3.css": "e4b7801524f8b0944b338b2a356c93f7ca88570f07921afb1f6131690dca3ca4",
+  "staging/lr_output.py": "c852eb1fb0b826c86674a36fae81983df6726f7e2ec45dc94ba2fd39a0f311be",
+  "staging/sample_manifest_v3.py": "58dcc3d86d647633691cea2a1e2408c9ca7cdf894c3698f1865316c7d7567fb5",
+  "staging/stage_cowc_v3.py": "1532047e2b15f06dba9870a80154af1bd9015b67bd811c66114459c919a1a7a2",
+  "staging/audit_partitions_v3_1.py": "91d3b10bf413860f2eb61a901bb1545a6c808831f19d9471b5244159d90cc88f",
+  "experiments/v3/eval_human_rounds.py": "4584201a18038b61a81ed0a553662bdc92bd7b9c13e1672fe0243037b235aa86",
+  "experiments/v3/export_detector_lists.py": "345d41350b224419e878f8ca310844dace62b3977e0e588ba8b6f6e7c713c2de",
+  "agent/policy/neural_ranker_v3.py": "feabe1883e9a0ecd7255537a7c1928079ca080782415b5fdae50a7632ed0ced2",
+  "agent/verification/acquisition_v3.py": "a1bc9530920f845fd4a786046cc9cc5527c695cd12c63a5358683072e6481d90",
+  "agent/learning/supervision_v3.py": "b495b66fcbe45e24e7966295906edb243bc70a06292103a96612a6f39a6e8ae4",
+  "evaluation/complete_image.py": "23cda8e8851312ef00162392914d587c2cba8f1a24f04030478134ea5860bf72",
+  "manifests/make_canonical_partitions.py": "8dde9d74eb95299537446a4e9b47d4250b58e2256cc4677fc743c53781cabb29",
+  "tests/test_v3_1_partition_lock.py": "73e00c3ee55d3bf811c0d34aa1c2050db75be2cbe754245183e83a3445cd51cb"
+ }
+}
