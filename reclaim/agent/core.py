@@ -108,13 +108,152 @@ class Agent:
         return f"{tile_id}#{i}"
 
     # ---------------- agent operations -------------------------------------------------------
-    def list_samples(self):
-        out = []
-        for tid, t in sorted(self.tiles.items()):
+    def list_samples(self, sort="alpha", only_flagged=False):
+        """Default (sort="alpha", only_flagged=False) keeps the original order and fields, plus the new
+        annotation fields. sort="priority" orders tiles by tile priority score (then vehicles by priority
+        score, both highest first); tiles/vehicles are grouped so each tile is listed once.
+        Returns a list (backwards compatible). Use samples_and_tiles() for the ranked tile summary."""
+        return self.samples_and_tiles(sort, only_flagged)[0]
+
+    def _diagnosis_fields(self, tid, i, rep=None):
+        """Lightweight per-object diagnosis WITHOUT SAM. Uses the stored diagnosis if present."""
+        oid = self.oid(tid, i)
+        st = self.state["objects"].get(oid)
+        t = self.tiles[tid]
+        if st is not None and "diagnosis" in st:
+            dg, src, low = st["diagnosis"], st.get("baseline_source", "sam"), int(st.get("low_similarity", 0))
+        else:
+            if rep is None:
+                base, repall = self.baseline_boxes(tid)
+            else:
+                base, repall = rep
+            s = DS_SETTINGS[t["ds"]]
+            dg = diagnose(self.img(tid), t["points"][i], base[i], s["gsd_m"], 4.5 / s["gsd_m"],
+                          [p for k, p in enumerate(t["points"]) if k != i], repall[i]["source"])
+            src, low = repall[i]["source"], int(repall[i]["low_similarity"])
+        baseline_flag = src in ("fallback", "corrected") or bool(low)
+        suspected = dg["suspected_failure"] != "None suspected"
+        return dg, src, low, baseline_flag, suspected, bool(baseline_flag or suspected)
+
+    def diagnose_pool(self):
+        """Diagnose every vehicle of every tile in the pool up front (lightweight descriptors + p_theta
+        ranking). Makes ZERO SAM calls: no adapter is created and no repair candidate is generated;
+        candidate generation stays lazy in _ensure()/_repair() when a vehicle is opened."""
+        with self.lock:
+            t0 = time.time()
+            n_obj = 0; n_created = 0
+            for tid in sorted(self.tiles):
+                t = self.tiles[tid]
+                rep = self.baseline_boxes(tid)
+                for i in range(len(t["points"])):
+                    oid = self.oid(tid, i)
+                    dg, src, low, bflag, susp, flagged = self._diagnosis_fields(tid, i, rep)
+                    x = descriptor_vector(dg["descriptors"])
+                    ranking, p = self.model.ranking(x)
+                    repairs = [a for a in ranking if a != "keep_original"]
+                    p_best = float(max(p[a] for a in repairs)) if repairs else 0.5
+                    st = self.state["objects"].get(oid)
+                    if st is None:
+                        st = {"status": "unverified", "diagnosis": dg, "tried": [], "candidate": None, "candidate_version": 0,
+                              "baseline_source": src, "low_similarity": low, "original_obb": [float(v) for v in rep[0][i]]}
+                        self.state["objects"][oid] = st; n_created += 1
+                    elif "diagnosis" not in st:
+                        st["diagnosis"] = dg
+                    st.update({"suspected_failure": dg["suspected_failure"], "baseline_flagged": bflag, "suspected": susp,
+                               "flagged": flagged, "p_best_repair": p_best, "p_keep_original": float(p.get("keep_original", 0.5)),
+                               "diagnosed_policy": self.model.version})
+                    # status, candidate, tried, verified geometry are intentionally left untouched
+                    n_obj += 1
+            summary = self.samples_and_tiles("priority")[1]
+            rt = time.time() - t0
+            self.state["diagnosed_pool"] = {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "pool": self.pool, "tiles": len(self.tiles),
+                                            "objects": n_obj, "runtime_s": round(rt, 3), "policy_version": self.model.version}
+            self.save_state()
+            self.log({"event": "diagnose_pool", "pool": self.pool, "objects": n_obj, "runtime_s": round(rt, 3)})
+            return {"pool": self.pool, "tiles_diagnosed": len(self.tiles), "objects_diagnosed": n_obj,
+                    "new_state_entries": n_created, "runtime_s": round(rt, 3), "policy_version": self.model.version,
+                    "flagged_objects": sum(x["tile_flagged_count"] for x in summary),
+                    "suspected_objects": sum(x["tile_suspected_count"] for x in summary),
+                    "sam_calls": int(self._sam is not None and getattr(self._sam, "encoder_calls", 0)),
+                    "tiles_ranked": summary}
+
+    def _priority_scores(self):
+        """Recovery-aware priority per object (agent/verification/acquisition.recovery_aware_scores).
+        Objects are re-scored under the CURRENT policy; verified/quarantined objects get score 0."""
+        from agent.verification.acquisition import recovery_aware_scores
+        from agent.learning.procedures import kmeans, assign
+        recs = []
+        for tid in sorted(self.tiles):
+            t = self.tiles[tid]
+            rep = None
             for i in range(len(t["points"])):
                 st = self.state["objects"].get(self.oid(tid, i), {})
-                out.append({"tile_id": tid, "obj": i, "status": st.get("status", "unverified")})
-        return out
+                if "diagnosis" in st:
+                    dg = st["diagnosis"]
+                    src, low = st.get("baseline_source", "sam"), int(st.get("low_similarity", 0))
+                    bflag = src in ("fallback", "corrected") or bool(low)
+                    susp = dg["suspected_failure"] != "None suspected"; flagged = bflag or susp
+                else:
+                    if rep is None:
+                        rep = self.baseline_boxes(tid)
+                    dg, src, low, bflag, susp, flagged = self._diagnosis_fields(tid, i, rep)
+                status = st.get("status", "unverified")
+                x = descriptor_vector(dg["descriptors"])
+                ranking, p = self.model.ranking(x)
+                repairs = [a for a in ranking if a != "keep_original"]
+                p_best = float(max(p[a] for a in repairs)) if repairs else 0.5
+                recs.append({"id": self.oid(tid, i), "image": tid, "w_image": len(t["points"]), "x": x, "f": 1.0 - p_best,
+                             "p_best": p_best, "verified": status != "unverified", "compute_cost": 1.0, "flagged": flagged,
+                             "suspected_failure": dg["suspected_failure"], "baseline_flagged": bflag, "suspected": susp,
+                             "status": status, "obj": i, "diagnosed": bool(st.get("diagnosed_policy") or "diagnosis" in st)})
+        if recs:
+            X = np.array([r["x"] for r in recs], float)
+            mu, sd = X.mean(0), X.std(0) + 1e-6
+            Xn = (X - mu) / sd
+            C, _ = kmeans(Xn, k=min(6, len(recs)), seed=0)
+            for r, c in zip(recs, assign(C, Xn)):
+                r["cluster"] = int(c)
+        sc = recovery_aware_scores(recs)
+        for r in recs:
+            base = float(sc.get(r["id"], 0.0))
+            # recovery-aware score; flagged objects are surfaced ahead of unflagged ones at equal score
+            r["priority_score"] = 0.0 if r["verified"] else base * (1.0 + 0.5 * r["flagged"]) + 1e-6 * r["f"] * (not r["verified"])
+        return recs
+
+    def samples_and_tiles(self, sort="alpha", only_flagged=False):
+        assert sort in ("alpha", "priority"), sort
+        recs = self._priority_scores()
+        tiles = {}
+        for r in recs:
+            d = tiles.setdefault(r["image"], {"tile_id": r["image"], "tile_n_obj": 0, "tile_flagged_count": 0,
+                                              "tile_suspected_count": 0, "tile_baseline_flagged_count": 0,
+                                              "tile_unverified_count": 0, "tile_priority_score": 0.0})
+            d["tile_n_obj"] += 1
+            d["tile_flagged_count"] += int(r["flagged"]); d["tile_suspected_count"] += int(r["suspected"])
+            d["tile_baseline_flagged_count"] += int(r["baseline_flagged"])
+            d["tile_unverified_count"] += int(not r["verified"])
+            d["tile_priority_score"] += r["priority_score"]
+        for d in tiles.values():
+            d["tile_priority_score"] = round(d["tile_priority_score"], 6)
+        if sort == "priority":
+            tile_order = sorted(tiles, key=lambda k: (-tiles[k]["tile_priority_score"], k))
+            recs.sort(key=lambda r: (tile_order.index(r["image"]), -r["priority_score"], r["obj"]))
+        else:
+            tile_order = sorted(tiles)
+            recs.sort(key=lambda r: (r["image"], r["obj"]))
+        out = []
+        for r in recs:
+            if only_flagged and not r["flagged"]:
+                continue
+            row = {"tile_id": r["image"], "obj": r["obj"], "status": r["status"], "flagged": r["flagged"],
+                   "baseline_flagged": r["baseline_flagged"], "suspected_failure": r["suspected_failure"],
+                   "priority_score": round(r["priority_score"], 6), "p_best_repair": round(r["p_best"], 4),
+                   "diagnosed": r["diagnosed"]}
+            row.update({k: v for k, v in tiles[r["image"]].items() if k != "tile_id"})
+            out.append(row)
+        present = {r["tile_id"] for r in out}
+        trank = [dict(tiles[k], rank=n + 1) for n, k in enumerate([k for k in tile_order if k in present])]
+        return out, trank
 
     def _ensure(self, tile_id, i):
         oid = self.oid(tile_id, i)

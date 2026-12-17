@@ -18,6 +18,10 @@
         <select id="objSel" title="Vehicle"></select>
         <button id="nextObj" title="Next vehicle">&rsaquo;</button>
         <span id="statusChip" class="chip"></span>
+        <label class="small" title="Order tiles and vehicles by recovery priority"><input type="checkbox" id="prioQ"> Priority queue</label>
+        <label class="small" title="Show only flagged / suspected vehicles"><input type="checkbox" id="flagOnly"> Flagged only</label>
+        <button id="diagPool" type="button" title="Run lightweight diagnosis over the whole pool (no SAM)">Diagnose pool</button>
+        <span id="poolCounts" class="chip"></span>
       </div>
       <div class="round">Feedback round <b id="roundNo">0</b></div>
     </div>

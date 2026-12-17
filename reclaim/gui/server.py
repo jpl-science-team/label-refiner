@@ -46,7 +46,13 @@ def make_handler(agent, token):
                 if u.path in ("/app.js", "/style.css"):
                     return self._send(200, (STATIC / u.path[1:]).read_bytes(), "application/javascript" if u.path.endswith(".js") else "text/css")
                 if u.path == "/api/samples":
-                    return self._send(200, {"samples": agent.list_samples()})
+                    sort = (q.get("sort") or ["alpha"])[0]
+                    if sort not in ("alpha", "priority"):
+                        return self._send(400, {"error": "sort must be alpha or priority"})
+                    only = (q.get("only_flagged") or ["0"])[0].lower() in ("1", "true", "yes")
+                    samples, tiles = agent.samples_and_tiles(sort, only)
+                    return self._send(200, {"samples": samples, "tiles": tiles, "sort": sort, "only_flagged": only,
+                                            "diagnosed_pool": agent.state.get("diagnosed_pool")})
                 if u.path == "/api/sample":
                     return self._send(200, agent.sample(q["tile"][0], int(q["obj"][0])))
                 if u.path == "/api/image":
@@ -59,7 +65,9 @@ def make_handler(agent, token):
                     return self._send(200, agent.dashboard())
                 if u.path == "/api/state":
                     return self._send(200, {"round": agent.state["round"], "policy_version": agent.model.version, "pool": agent.pool,
-                                            "n_feedback": agent.memory.count()})
+                                            "n_feedback": agent.memory.count(),
+                                            "diagnosed_pool": agent.state.get("diagnosed_pool"),
+                                            "startup_diagnose_pool": bool(getattr(agent, "startup_diagnose_pool", False))})
                 return self._send(404, {"error": "not found"})
             except Exception as e:
                 return self._send(500, {"error": f"{type(e).__name__}: {e}"})
@@ -72,6 +80,8 @@ def make_handler(agent, token):
                 return self._send(413, {"error": "too large"})
             try:
                 d = json.loads(self.rfile.read(n) or b"{}")
+                if u.path == "/api/diagnose_pool":
+                    return self._send(200, agent.diagnose_pool())
                 if u.path == "/api/repair":
                     return self._send(200, {"candidate": agent.repair(d["tile"], int(d["obj"]), d.get("action"))})
                 if u.path == "/api/feedback":
@@ -87,9 +97,14 @@ def make_handler(agent, token):
                 return self._send(500, {"error": f"{type(e).__name__}: {e}"})
     return H
 
-def serve(port=8765, pool="A_agent_feedback", use_sam=True, token=None, workdir=None, block=True):
+def serve(port=8765, pool="A_agent_feedback", use_sam=True, token=None, workdir=None, block=True, diagnose_pool=False):
     token = token or secrets.token_urlsafe(24)
     agent = Agent(pool=pool, use_sam=use_sam, workdir=workdir)
+    agent.startup_diagnose_pool = bool(diagnose_pool)
+    if diagnose_pool:
+        summ = agent.diagnose_pool()
+        print(f"[diagnose-pool] {summ['objects_diagnosed']} objects in {summ['tiles_diagnosed']} tiles, "
+              f"{summ['runtime_s']} s, SAM calls {summ['sam_calls']}", flush=True)
     httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(agent, token))
     if not block:
         th = threading.Thread(target=httpd.serve_forever, daemon=True); th.start()
@@ -104,6 +119,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--pool", default="A_agent_feedback", choices=["A_agent_feedback", "B_independent_validation", "C_downstream_detector_dev"])
+    ap.add_argument("--diagnose-pool", action="store_true", help="run lightweight batch diagnosis (no SAM) at startup and open the priority queue")
     ap.add_argument("--no-sam", action="store_true", help="disable SAM-based repair procedures (classical tools only)")
     a = ap.parse_args()
-    serve(a.port, a.pool, not a.no_sam)
+    serve(a.port, a.pool, not a.no_sam, diagnose_pool=a.diagnose_pool)

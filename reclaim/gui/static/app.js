@@ -97,9 +97,31 @@ $("zoomIn").onclick = () => { view.zoom *= 1.25; render(); }; $("zoomOut").oncli
 ["showPt", "showMask", "showNb"].forEach(id => $(id).addEventListener("change", render));
 $("viewSel").addEventListener("change", async () => { img = await loadImage(S.tile_id, $("viewSel").value); render(); });
 // ---------- navigation ----------
+let tilesMeta = [];
+let queueMode = {priority: false, flagged: false};
+function vehMark(s) { if (s.status && s.status !== "unverified") return s.status;
+  return (s.flagged ? "⚑ " : "") + (s.suspected_failure && s.suspected_failure !== "None suspected" ? s.suspected_failure : (s.flagged ? "flagged" : "ok")) +
+    (queueMode.priority && s.priority_score != null ? " · prio " + s.priority_score.toFixed(3) : ""); }
 function fillObjSel() { const t = $("tileSel").value; const objs = samples.filter(s => s.tile_id === t);
-  $("objSel").innerHTML = objs.map(s => '<option value="' + s.obj + '">Vehicle ' + String(s.obj + 1).padStart(2, "0") + " · " + s.status + "</option>").join(""); }
-$("tileSel").addEventListener("change", () => { fillObjSel(); loadSample($("tileSel").value, 0).catch(err); });
+  $("objSel").innerHTML = objs.map(s => '<option value="' + s.obj + '">Vehicle ' + String(s.obj + 1).padStart(2, "0") + " · " + vehMark(s) + "</option>").join(""); }
+function fillTileSel(keep) {
+  $("tileSel").innerHTML = tilesMeta.map((m, i) => '<option value="' + m.tile_id + '">Image ' + String(i + 1).padStart(4, "0") + " · " + m.tile_id.split("__").slice(1).join(" ") +
+    " · " + m.tile_flagged_count + "/" + m.tile_n_obj + " flagged, " + m.tile_suspected_count + " suspected" +
+    (queueMode.priority ? " · prio " + m.tile_priority_score.toFixed(3) : "") + "</option>").join("");
+  if (keep && tilesMeta.some(m => m.tile_id === keep)) $("tileSel").value = keep;
+  fillObjSel();
+}
+async function refreshQueue(openFirst) {
+  const keepT = $("tileSel").value, keepO = $("objSel").value;
+  const r = await api("/api/samples?sort=" + (queueMode.priority ? "priority" : "alpha") + "&only_flagged=" + (queueMode.flagged ? "1" : "0"));
+  samples = r.samples; tilesMeta = r.tiles || [];
+  const nf = samples.filter(s => s.flagged).length;
+  $("poolCounts").textContent = samples.length + " shown · " + nf + " flagged · " + tilesMeta.length + " tiles" + (r.diagnosed_pool ? " · diagnosed" : "");
+  if (openFirst && samples.length) { fillTileSel(samples[0].tile_id); $("objSel").value = samples[0].obj; await loadSample(samples[0].tile_id, samples[0].obj); return; }
+  fillTileSel(keepT);
+  if (samples.some(s => s.tile_id === $("tileSel").value && String(s.obj) === String(keepO))) $("objSel").value = keepO;
+}
+$("tileSel").addEventListener("change", () => { fillObjSel(); const o = $("objSel"); loadSample($("tileSel").value, o.options.length ? +o.value : 0).catch(err); });
 $("objSel").addEventListener("change", () => loadSample($("tileSel").value, +$("objSel").value).catch(err));
 function step(d) { const o = $("objSel"); const i = Math.max(0, Math.min(o.options.length - 1, o.selectedIndex + d)); o.selectedIndex = i; loadSample($("tileSel").value, +o.value).catch(err); }
 $("prevObj").onclick = () => step(-1); $("nextObj").onclick = () => step(1);
@@ -137,13 +159,20 @@ async function loadDash() {
   if (!rs.length) c.fillText("No completed rounds yet.", 20, 80);
 }
 $("rbBtn").onclick = async () => { try { const r = await api("/api/policy/rollback", {version: $("rbSel").value}); await loadDash(); } catch (e) { alert(e.message); } };
+$("prioQ").addEventListener("change", () => { queueMode.priority = $("prioQ").checked; refreshQueue(queueMode.priority).catch(err); });
+$("flagOnly").addEventListener("change", () => { queueMode.flagged = $("flagOnly").checked; refreshQueue(false).catch(err); });
+$("diagPool").onclick = async () => { $("msg").textContent = "Diagnosing whole pool (lightweight, no SAM)…";
+  try { const r = await api("/api/diagnose_pool", {}); queueMode.priority = true; $("prioQ").checked = true;
+    $("msg").textContent = "Diagnosed " + r.objects_diagnosed + " vehicles in " + r.tiles_diagnosed + " tiles in " + r.runtime_s + " s (" + r.flagged_objects + " flagged).";
+    await refreshQueue(true); } catch (e) { err(e); } };
 // ---------- init ----------
 (async () => {
   try {
     $("viewSel").innerHTML = ["original", "clahe", "percentile_norm", "adaptive_contrast", "gamma_correction", "local_contrast_norm", "denoise_bilateral", "edge_preserving", "gray_to_rgb_variants"].map(v => "<option>" + v + "</option>").join("");
-    samples = (await api("/api/samples")).samples;
-    const tiles = [...new Set(samples.map(s => s.tile_id))];
-    $("tileSel").innerHTML = tiles.map((t, i) => '<option value="' + t + '">Image ' + String(i + 1).padStart(4, "0") + " · " + t.split("__").slice(1).join(" ") + "</option>").join("");
-    fillObjSel(); await loadSample(tiles[0], 0);
+    const st = await api("/api/state");
+    queueMode.priority = !!st.startup_diagnose_pool;
+    $("prioQ").checked = queueMode.priority;
+    await refreshQueue(queueMode.priority);
+    if (!queueMode.priority) { const tiles = [...new Set(samples.map(s => s.tile_id))]; await loadSample(tiles[0], 0); }
   } catch (e) { err(e); }
 })();
