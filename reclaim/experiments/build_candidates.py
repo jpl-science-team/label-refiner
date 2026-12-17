@@ -15,6 +15,8 @@ torch.set_num_threads(8)
 from reclaim_io import load_pool_tiles, load_manifest
 from agent.tools.segmentation import SamBackend, LabelRefinerAdapter, yolo8_to_obb
 from agent.tools.library import ACTIONS, Context, run_action
+from agent.tools import geometry as _G
+_G.LEGACY_PCA_PLUS_ONE = True  # v1 pinned: legacy +1 px PCA/symmetric extents (see RECLAIM_V2_EVALUATION.md)
 from agent.diagnosis.descriptors import diagnose, descriptor_vector
 from evaluation.metrics import poly_iou
 
@@ -31,7 +33,7 @@ def main():
     man = load_manifest()
     pool = {t["tile_id"]: t["pool"] for t in man["tiles"]}
     tiles = [t for t in load_pool_tiles(("eagle25",)) if pool[t["tile_id"]] in ("A_agent_feedback", "B_independent_validation")]
-    sam = SamBackend()
+    sam = SamBackend(color="bgr_legacy")  # v1 pinned: reproduces the original BGR-as-is behaviour (see RECLAIM_V2_EVALUATION.md)
     gsd_m = 0.25; car_len = 4.5 / gsd_m
     adapter = LabelRefinerAdapter(sam, car_length_px=21, box_half_px=7, center_on_point=True)
     objs, oracle = [], {}

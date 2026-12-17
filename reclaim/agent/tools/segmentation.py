@@ -26,9 +26,23 @@ def yolo8_to_obb(v, w, h):
     (cx, cy), (a, b), ang = cv2.minAreaRect(pts)
     return canon([cx, cy, a, b, math.radians(ang)])
 
+def to_sam_input(img_bgr, color="rgb"):
+    """Array handed to SamPredictor.set_image (default image_format='RGB').
+    RECLAIM views are cv2/BGR arrays; 'rgb' converts them, 'bgr_legacy' passes them unchanged (v1 / Label Refiner)."""
+    if color == "bgr_legacy" or img_bgr.ndim == 2:
+        return img_bgr
+    return cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
+
 class SamBackend:
     """One SAM ViT-B predictor with a per-(tile, view) embedding cache (CPU)."""
-    def __init__(self, ckpt=None, device="cpu"):
+    COLOR_MODES = ("rgb", "bgr_legacy")
+
+    def __init__(self, ckpt=None, device="cpu", color="rgb"):
+        """color: 'rgb' (v2 default, correct) converts the cv2 BGR array to RGB before set_image, as
+        SamPredictor.set_image(image_format='RGB') expects. 'bgr_legacy' reproduces the original Label
+        Refiner / RECLAIM v1 behaviour (cv2.imread BGR array passed as-is -> R and B channels swapped)."""
+        assert color in self.COLOR_MODES, color
+        self.color = color
         from segment_anything import sam_model_registry, SamPredictor
         ckpt = ckpt or str(ROOT / CFG["sam_checkpoint"]["path"])
         sam = sam_model_registry["vit_b"](checkpoint=ckpt).to(device).eval()
@@ -45,7 +59,7 @@ class SamBackend:
             p = self.predictor
             p.features, p.original_size, p.input_size, p.is_image_set = feats, orig, inp, True
         else:
-            self.predictor.set_image(img)  # BGR passed as-is, exactly like refine_labels.py (cv2.imread -> set_image)
+            self.predictor.set_image(to_sam_input(img, self.color))
             self.encoder_calls += 1
             p = self.predictor
             self._cache[key] = (p.features, p.original_size, p.input_size)

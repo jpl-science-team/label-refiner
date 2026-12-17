@@ -20,13 +20,22 @@ def largest_component(mask, seed=None):
     sizes = np.bincount(lab.ravel()); sizes[0] = 0
     return lab == int(np.argmax(sizes))
 
-def fit_minarearect(mask):
+# v2 audit (experiments/v2/audit_color_coords.py, pixel-centre-sampled human OBBs): minAreaRect over contour
+# pixel centres under-measures L/W by ~0.39/0.26 px (identical to the Label Refiner's mask_to_yolo_obb), while
+# v1 fit_pca/fit_symmetric added +1 px and OVER-measured by ~0.68/0.81 px. v2 uses the same pixel-centre extent
+# convention in every fitter (LEGACY_PCA_PLUS_ONE=False). experiments/build_candidates.py (v1) pins it to True.
+LEGACY_PCA_PLUS_ONE = False
+
+def fit_minarearect(mask, pixel_edge=False):
+    """pixel_edge=True adds +1 px to L and W (audit option only; the audit shows it over-corrects)."""
     cnts, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     if not cnts:
         return None
     (cx, cy), (w, h), ang = cv2.minAreaRect(max(cnts, key=cv2.contourArea))
     if w < 1 or h < 1:
         return None
+    if pixel_edge:
+        w, h = w + 1.0, h + 1.0
     return canon([cx, cy, w, h, math.radians(ang)])
 
 def fit_pca(mask):
@@ -38,7 +47,8 @@ def fit_pca(mask):
     ev, V = np.linalg.eigh(C)
     u = V[:, 1]; v = V[:, 0]
     a = (P - mu) @ u; b = (P - mu) @ v
-    L = a.max() - a.min() + 1; W = b.max() - b.min() + 1
+    e = 1.0 if LEGACY_PCA_PLUS_ONE else 0.0
+    L = a.max() - a.min() + e; W = b.max() - b.min() + e
     c = mu + u * (a.max() + a.min()) / 2 + v * (b.max() + b.min()) / 2
     return canon([c[0], c[1], L, W, math.atan2(u[1], u[0])])
 
@@ -52,7 +62,8 @@ def fit_symmetric(mask, point):
     ob = fit_pca(mask)
     th = ob[4]; u = np.array([math.cos(th), math.sin(th)]); v = np.array([-u[1], u[0]])
     d = P - np.array(point, float)
-    L = 2 * np.percentile(np.abs(d @ u), 95) + 1; W = 2 * np.percentile(np.abs(d @ v), 95) + 1
+    e = 1.0 if LEGACY_PCA_PLUS_ONE else 0.0
+    L = 2 * np.percentile(np.abs(d @ u), 95) + e; W = 2 * np.percentile(np.abs(d @ v), 95) + e
     return canon([point[0], point[1], L, W, th])
 
 def morph_cleanup(mask, r=1):
