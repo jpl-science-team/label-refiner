@@ -1,0 +1,21 @@
+# RECLAIM conda environment (Miniforge / conda-forge). Create with:
+#   /workspace/miniforge3/bin/mamba env create -f environment.yml
+name: reclaim
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy
+  - scipy
+  - opencv
+  - shapely>=2.0
+  - pillow
+  - pandas
+  - pytest
+  - tqdm
+  - pyyaml
+  - pytorch-cpu        # CPU build; the box has no GPU. On a CUDA workstation use pytorch + pytorch-cuda instead.
+  - torchvision
+  - pip
+  - pip:
+      - segment-anything==1.0   # same pin as label-refiner requirements.txt

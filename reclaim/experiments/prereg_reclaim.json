@@ -1,0 +1,56 @@
+{
+ "title": "RECLAIM simulated-feedback screening v1 — PRE-REGISTERED before any simulated-feedback result was computed",
+ "registered_local": "2026-12-17 12:02 EST (America/New_York)",
+ "authorized_by": [
+  "[t637u]",
+  "[t638u]",
+  "[t640u]"
+ ],
+ "feedback_kind": "SIMULATED FEEDBACK — oracle reveals the EAGLE human OBB only when an object is queried; no real human feedback exists yet",
+ "data": {
+  "pool_A": "EAGLE 25cm tiles of Tunnel_4K0G0100 + Tunnel_4K0G0080 (feedback)",
+  "pool_B": "EAGLE 25cm tiles of Verkehr-mitte yp3x0909 (never queried)",
+  "manifest": "manifests/pools_v1.json"
+ },
+ "metric": "exact Shapely polygon rotated IoU (Q); no ProbIoU",
+ "tau_object": 0.7,
+ "tau_recovery_primary": 0.7,
+ "tau_recovery_secondary": 0.5,
+ "image_unit": "512x512 tile (the Label Refiner's processing unit)",
+ "w_j": "number of required (human-referenced) vehicles in tile j",
+ "simulated_human": {
+  "approve_if": "Q(shown, y*) >= 0.70 (cost 1)",
+  "keep_original_if": "else Q(original, y*) >= 0.70 (cost 1)",
+  "else": "manual correction -> y* revealed (cost 4) -> full outcome vector r_i over all K candidates (variants with full-vector learning)"
+ },
+ "rounds": "Round 0 = policy_v0 (no feedback); Rounds 1-4: human budget 40 interaction-cost units per round on Pool A, then refit -> policy_v{r}",
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "variants": {
+  "B0": "original unchanged Label Refiner output, no repair",
+  "B2": "static rules: suspected-failure category -> fixed repair (mapping fixed in code before results); random queries",
+  "B4": "stateless agent: per-instance consensus/plausibility candidate selection, no memory; recovery-aware queries with v0",
+  "B5": "uncertainty querying + full-vector learning",
+  "B6": "FULL RECLAIM: recovery-aware querying + full-vector learning + transfer-validated auto-accept gate",
+  "B7": "ablation: B6 with partial (shown-candidate-only) supervision",
+  "B8": "ablation: B6 with random querying"
+ },
+ "falsification_checks": {
+  "F1_condition_dependence": "On Pool A full outcome table: cluster objects into k=6 descriptor clusters (k-means, seed 0, fitted on Pool A). PASS if >=2 clusters (each >=15 objects) have a best procedure different from the globally best procedure AND beating it inside that cluster by >=0.05 success rate (Q>=0.70). FAIL -> a single static repair dominates; procedural selection is not supported.",
+  "F2_query_strategy": "At matched human effort (160 cost units after round 4), PASS if recovery-aware (B6) Pool A utility U (tau 0.70) >= random (B8) + 5% of U_max AND >= uncertainty (B5). Report all three."
+ },
+ "success_criteria": {
+  "C1_rejected_image_recovery": "Pool B: share of baseline-flagged tiles (any box fallback/corrected/low_similarity by the Label Refiner, or any baseline box Q<0.70) recovered at tau 0.70 by B6 round 4 >= B0 + 10 percentage points",
+  "C2_quality_matched_coverage": "Pool B at 100% coverage: B6 round 4 mean Q >= B0 + 0.02 AND frac(Q>=0.70) >= B0 + 0.05",
+  "C3_human_effort": "Pool A: interaction cost per accepted annotation, B6 <= 0.8 x B4",
+  "C4_transfer": "Pool B frac(Q>=0.70): B6 round 4 - B6 round 0 >= 0.03 with tile-cluster bootstrap 95% CI excluding 0",
+  "C5_round_improvement": "Pool B frac(Q>=0.70) non-decreasing in >=3 of 4 round steps for B6 and C4 holds",
+  "C6_beyond_static_rules": "Pool B frac(Q>=0.70): B6 round 4 >= B2 + 0.03",
+  "C7_beyond_stateless": "Pool B frac(Q>=0.70): B6 round 4 >= B4 + 0.03",
+  "C8_incorrect_auto_accept": "auto-accepted objects with Q < 0.50 <= 5% of auto-accepted (Pools A+B); if nothing is auto-accepted, report 0 auto-accepts (criterion vacuous)"
+ },
+ "self_improvement_claim_rule": "The self-improvement contribution is supported only if C4, C5 and (C6 or C7) pass. Otherwise RECLAIM is reported as an interactive repair tool without demonstrated self-improvement."
+}

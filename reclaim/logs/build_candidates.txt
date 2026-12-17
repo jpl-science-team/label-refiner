@@ -1,0 +1,2 @@
+[1/39] eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__1536_0 objs=6 enc_calls=5 54s
+[2/39] eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__1536_512 objs=3 enc_calls=10 99s

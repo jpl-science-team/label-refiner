@@ -1,0 +1,11 @@
+# RECLAIM-local ignore rules (the repo-level .gitignore ignores *dataset*; re-include our dataset folders)
+!datasets/
+!datasets/**
+models/*.pth
+__pycache__/
+*.pyc
+# large regenerable artifacts
+datasets/baseline/inputs/
+datasets/baseline/label_refiner_outputs/**/images/
+experiments/cache/
+gui/session/*.tmp
