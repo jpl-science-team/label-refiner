@@ -1,0 +1,117 @@
+{
+ "generated_local": "2026-12-17 12:16:12 EST",
+ "label_refiner_script": "/workspace/label-refiner/scripts/refine_labels.py",
+ "label_refiner_script_sha256": "f815e990e28f0a1aad4b5574307218bff6f59c39425187d3950549b4d4cf61b7",
+ "label_refiner_script_git_blob": "f97997b4b2cce3b251917709c534166e218e97e5",
+ "sam_checkpoint_sha256": "ec2df62732614e57411cdcf32a23ffdf28910380d03139ee0f4fcbe91eb8c912",
+ "python": "3.12.16 (main, Oct 26 2026, 11:37:43) [GCC 15.3.0]",
+ "device": "cpu",
+ "runs": [
+  {
+   "group": "eagle25",
+   "n_tiles": 39,
+   "n_points": 462,
+   "cmd": [
+    "/workspace/miniforge3/envs/reclaim/bin/python",
+    "/workspace/label-refiner/scripts/refine_labels.py",
+    "--input",
+    "/workspace/label-refiner/reclaim/datasets/baseline/inputs/eagle25",
+    "--output",
+    "/workspace/label-refiner/reclaim/datasets/baseline/label_refiner_outputs/eagle25",
+    "--model",
+    "/workspace/label-refiner/reclaim/models/sam_vit_b_01ec64.pth",
+    "--car-length",
+    "21",
+    "--box-half-size",
+    "7",
+    "--two-pass",
+    "--center-on-point",
+    "--keep-axis-aligned"
+   ],
+   "cwd": "/workspace/label-refiner",
+   "returncode": 0,
+   "runtime_s": 285.35,
+   "placeholder_px": [
+    21,
+    9
+   ],
+   "output": "/workspace/label-refiner/reclaim/datasets/baseline/label_refiner_outputs/eagle25"
+  },
+  {
+   "group": "cowc15",
+   "n_tiles": 40,
+   "n_points": 249,
+   "cmd": [
+    "/workspace/miniforge3/envs/reclaim/bin/python",
+    "/workspace/label-refiner/scripts/refine_labels.py",
+    "--input",
+    "/workspace/label-refiner/reclaim/datasets/baseline/inputs/cowc15",
+    "--output",
+    "/workspace/label-refiner/reclaim/datasets/baseline/label_refiner_outputs/cowc15",
+    "--model",
+    "/workspace/label-refiner/reclaim/models/sam_vit_b_01ec64.pth",
+    "--car-length",
+    "30"
+   ],
+   "cwd": "/workspace/label-refiner",
+   "returncode": 0,
+   "runtime_s": 324.94,
+   "placeholder_px": [
+    32.0,
+    32.0
+   ],
+   "output": "/workspace/label-refiner/reclaim/datasets/baseline/label_refiner_outputs/cowc15"
+  },
+  {
+   "group": "cowc30",
+   "n_tiles": 25,
+   "n_points": 632,
+   "cmd": [
+    "/workspace/miniforge3/envs/reclaim/bin/python",
+    "/workspace/label-refiner/scripts/refine_labels.py",
+    "--input",
+    "/workspace/label-refiner/reclaim/datasets/baseline/inputs/cowc30",
+    "--output",
+    "/workspace/label-refiner/reclaim/datasets/baseline/label_refiner_outputs/cowc30",
+    "--model",
+    "/workspace/label-refiner/reclaim/models/sam_vit_b_01ec64.pth",
+    "--car-length",
+    "15"
+   ],
+   "cwd": "/workspace/label-refiner",
+   "returncode": 0,
+   "runtime_s": 245.54,
+   "placeholder_px": [
+    16.0,
+    16.0
+   ],
+   "output": "/workspace/label-refiner/reclaim/datasets/baseline/label_refiner_outputs/cowc30"
+  },
+  {
+   "group": "cowc60",
+   "n_tiles": 28,
+   "n_points": 2663,
+   "cmd": [
+    "/workspace/miniforge3/envs/reclaim/bin/python",
+    "/workspace/label-refiner/scripts/refine_labels.py",
+    "--input",
+    "/workspace/label-refiner/reclaim/datasets/baseline/inputs/cowc60",
+    "--output",
+    "/workspace/label-refiner/reclaim/datasets/baseline/label_refiner_outputs/cowc60",
+    "--model",
+    "/workspace/label-refiner/reclaim/models/sam_vit_b_01ec64.pth",
+    "--car-length",
+    "7.5"
+   ],
+   "cwd": "/workspace/label-refiner",
+   "returncode": 0,
+   "runtime_s": 451.03,
+   "placeholder_px": [
+    8.0,
+    8.0
+   ],
+   "output": "/workspace/label-refiner/reclaim/datasets/baseline/label_refiner_outputs/cowc60"
+  }
+ ],
+ "immutability": "Outputs in datasets/baseline/label_refiner_outputs are written once and chmod a-w; RECLAIM repairs are written elsewhere."
+}

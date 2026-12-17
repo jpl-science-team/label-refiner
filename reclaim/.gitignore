@@ -9,3 +9,6 @@ datasets/baseline/inputs/
 datasets/baseline/label_refiner_outputs/**/images/
 experiments/cache/
 gui/session/*.tmp
+agent/memory/*.sqlite
+gui/session/
+logs/interactions.jsonl

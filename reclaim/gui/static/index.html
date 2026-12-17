@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>RECLAIM Annotation Workbench</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css" id="css"></head>
+<body>
+<div class="card">
+  <header class="top">
+    <div class="title"><span class="logo">&#9678;</span> RECLAIM Annotation Workbench</div>
+    <div class="right"><span id="poolBadge" class="badge gray"></span><span id="policyBadge" class="badge"></span></div>
+  </header>
+  <nav class="tabs"><button id="tabWork" class="tab active">Workbench</button><button id="tabDash" class="tab">Self-improvement dashboard</button></nav>
+  <section id="work">
+    <div class="subhead">
+      <div class="sel">
+        <select id="tileSel" title="Image (tile)"></select>
+        <span class="dot">&middot;</span>
+        <button id="prevObj" title="Previous vehicle">&lsaquo;</button>
+        <select id="objSel" title="Vehicle"></select>
+        <button id="nextObj" title="Next vehicle">&rsaquo;</button>
+        <span id="statusChip" class="chip"></span>
+      </div>
+      <div class="round">Feedback round <b id="roundNo">0</b></div>
+    </div>
+    <div class="toolbar">
+      <label>View <select id="viewSel"></select></label>
+      <label><input type="checkbox" id="showPt" checked> Center point</label>
+      <label><input type="checkbox" id="showMask" checked> Mask</label>
+      <label><input type="checkbox" id="showNb"> Other vehicles</label>
+      <button id="zoomIn">+</button><button id="zoomOut">&minus;</button><button id="zoomReset">Reset view</button>
+      <span class="hint">wheel = zoom, drag = pan</span>
+    </div>
+    <div class="panels">
+      <figure><canvas id="cvL" width="420" height="300"></canvas><figcaption>Original annotation <span class="leg red"></span></figcaption></figure>
+      <figure><canvas id="cvR" width="420" height="300"></canvas><figcaption>Agent repair candidate <span class="leg green"></span> <span id="candMeta" class="muted"></span></figcaption></figure>
+    </div>
+    <div class="diag">
+      <div class="dtitle">Agent diagnosis</div>
+      <div id="diagText"></div>
+      <div id="diagSeq" class="muted"></div>
+      <div id="diagWhy" class="muted small"></div>
+      <div class="drow">
+        <label class="small">Candidate procedures (p&#952; = predicted P(IoU&ge;&#964;))
+          <select id="altSel"></select></label>
+        <button id="runAlt">Run selected procedure</button>
+      </div>
+      <div id="priorExp" class="small muted"></div>
+      <div id="stopHint" class="small warn"></div>
+    </div>
+    <form id="fb" class="fb">
+      <label class="opt"><input type="radio" name="dec" value="approve_repair"> Approve repaired annotation</label>
+      <label class="opt"><input type="radio" name="dec" value="keep_original"> Keep original annotation</label>
+      <label class="opt"><input type="radio" name="dec" value="manual_correction"> Manually correct geometry</label>
+      <div id="manual" class="manual hidden">
+        <div class="sl"><span>Center x</span><input type="range" id="mcx" step="0.25"><output id="ocx"></output></div>
+        <div class="sl"><span>Center y</span><input type="range" id="mcy" step="0.25"><output id="ocy"></output></div>
+        <div class="sl"><span>Length (px)</span><input type="range" id="mL" min="2" max="60" step="0.25"><output id="oL"></output></div>
+        <div class="sl"><span>Width (px)</span><input type="range" id="mW" min="1" max="30" step="0.25"><output id="oW"></output></div>
+        <div class="sl"><span>Angle (&deg;)</span><input type="range" id="mA" min="-90" max="90" step="0.5"><output id="oA"></output></div>
+        <div class="small muted">Edited box is drawn in blue on the right panel; drag on the right panel to move its centre. On submit, all K repair candidates are scored against your box (full-vector supervision).</div>
+      </div>
+      <label class="opt"><input type="radio" name="dec" value="request_repair"> Request another repair</label>
+      <label class="opt"><input type="radio" name="dec" value="quarantine"> Unresolvable &mdash; quarantine</label>
+      <div class="flags"><label><input type="checkbox" id="flMissing"> Missing vehicle nearby</label>
+        <label><input type="checkbox" id="flDup"> Duplicate</label></div>
+      <label class="lab">Failure category</label>
+      <select id="catSel"></select>
+      <textarea id="expl" placeholder="Optional explanation"></textarea>
+      <div class="actions"><button type="submit" class="primary">Submit feedback</button>
+        <button type="button" id="updPolicy">Update policy (next round)</button>
+        <span id="msg" class="small"></span></div>
+    </form>
+  </section>
+  <section id="dash" class="hidden">
+    <div class="grid" id="dashCards"></div>
+    <h4>Recurring failure categories (human-labelled)</h4><div id="dashCats" class="small"></div>
+    <h4>Learned repair procedures</h4><table id="dashProc" class="tbl"></table>
+    <h4>Round-over-round</h4><canvas id="dashChart" width="560" height="160"></canvas>
+    <h4>Policy versions</h4><div id="dashVers" class="small"></div>
+    <div class="drow"><select id="rbSel"></select><button id="rbBtn">Roll back to version</button></div>
+  </section>
+</div>
+<script src="app.js"></script>
+</body></html>

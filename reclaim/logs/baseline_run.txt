@@ -1,1 +1,4 @@
 eagle25 rc 0 285.3s
+cowc15 rc 0 324.9s
+cowc30 rc 0 245.5s
+cowc60 rc 0 451.0s
