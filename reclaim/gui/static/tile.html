@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>RECLAIM Annotation Workbench — Tile Recovery</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tile.css"></head>
+<body>
+<header class="top">
+  <div class="title">&#9678; RECLAIM Annotation Workbench <span class="muted">· Tile Recovery</span></div>
+  <div class="right"><span id="poolBadge" class="badge gray"></span><span id="roBadge" class="badge warn hidden">READ-ONLY</span>
+    <a id="objLink" class="small" href="#">per-vehicle view</a></div>
+</header>
+<main class="layout">
+  <aside class="queue">
+    <div class="qhead"><label>Order <select id="orderSel">
+      <option value="recovery_deficit">Recovery deficit (default)</option><option value="union_bound">Union bound (v1)</option>
+      <option value="tile_completion">Tile completion</option><option value="alpha">Alphabetical</option></select></label>
+      <span id="qCount" class="chip"></span></div>
+    <ol id="tileList" class="tlist"></ol>
+  </aside>
+  <section class="center">
+    <div class="bar">
+      <b id="tileName"></b><span id="tileProg" class="chip"></span><span id="tileDef" class="chip"></span><span id="tilePart" class="chip"></span>
+      <span class="sp"></span>
+      <label class="small"><input type="checkbox" id="showCand" checked> candidates</label>
+      <label class="small"><input type="checkbox" id="showOrig" checked> originals</label>
+      <label class="small">zoom <input type="range" id="zoom" min="1" max="4" step="0.25" value="1"></label>
+    </div>
+    <canvas id="cv" width="760" height="760"></canvas>
+    <div class="legend"><span class="lg red"></span>flagged / suspected <span class="lg amber"></span>unverified <span class="lg green dash"></span>repair candidate
+      <span class="lg green"></span>verified <span class="lg cyan"></span>repaired <span class="lg purple"></span>quarantined <span class="lg sel"></span>selected</div>
+    <div class="bar tileacts">
+      <button id="repairAll" title="Generate the policy's repair candidate for every unverified vehicle on this tile">Generate repairs for tile</button>
+      <button id="approveFlagged" title="Approve the shown repair for every selected-in-list vehicle">Approve shown repairs (checked)</button>
+      <button id="keepUnflagged" title="Keep the original box for all unverified, unflagged vehicles">Keep originals (unflagged)</button>
+      <button id="nextTile" class="primary">Next tile ›</button>
+    </div>
+  </section>
+  <aside class="side">
+    <h3>Vehicles on this tile <span class="muted small">(work order: highest f first)</span></h3>
+    <div id="objList" class="olist"></div>
+    <div id="detail" class="detail hidden">
+      <div class="dt"><b id="dTitle"></b> <span id="dStatus" class="chip"></span></div>
+      <div id="dInfo" class="small muted"></div>
+      <div class="btns">
+        <button data-d="approve_repair" title="A">Approve repair (A)</button>
+        <button data-d="keep_original" title="K">Keep original (K)</button>
+        <button data-d="request_repair" title="R">Another repair (R)</button>
+        <button data-d="quarantine" title="Q">Quarantine (Q)</button>
+      </div>
+      <div class="manual"><div class="small"><b>Manual correction (M)</b> — adjust, then save</div>
+        <div class="sl"><span>cx</span><input type="range" id="mcx"><span id="vcx"></span></div>
+        <div class="sl"><span>cy</span><input type="range" id="mcy"><span id="vcy"></span></div>
+        <div class="sl"><span>length</span><input type="range" id="mL"><span id="vL"></span></div>
+        <div class="sl"><span>width</span><input type="range" id="mW"><span id="vW"></span></div>
+        <div class="sl"><span>angle°</span><input type="range" id="mT" min="-90" max="90" step="1"><span id="vT"></span></div>
+        <button id="saveManual" class="primary">Save correction (M)</button></div>
+    </div>
+    <div id="msg" class="small muted"></div>
+  </aside>
+</main>
+<script src="tile.js"></script>
+</body></html>

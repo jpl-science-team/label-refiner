@@ -1,0 +1,11 @@
+{
+ "n_objects": 462,
+ "n_tiles": 39,
+ "sam_color": "rgb",
+ "encoder_calls": 195,
+ "diag_decoder_calls": 3711,
+ "wall_s_total": 948.2,
+ "wall_s_candidates": 855.6,
+ "wall_s_diagnostics": 91.9,
+ "diag_s_per_object": 0.1989
+}

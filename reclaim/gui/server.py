@@ -7,6 +7,9 @@ given once as ?token=... in the URL and then sent by the page as the X-Reclaim-T
 
 Launch:
   /workspace/miniforge3/envs/reclaim/bin/python gui/server.py [--port 8765] [--pool A_agent_feedback] [--no-sam]
+  # v2 primary COWC workflow: open a Label Refiner OUTPUT directory directly (images/ + YOLO-OBB labels/)
+  /workspace/miniforge3/envs/reclaim/bin/python gui/server.py --lr-output-dir <refine_labels.py out_dir> --gsd-cm 15
+"/" = full-tile Recovery view (v2 default); "/object" = the v1 per-vehicle Workbench.
 """
 import argparse, hmac, json, secrets, sys, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -36,13 +39,23 @@ def make_handler(agent, token):
             self.end_headers(); self.wfile.write(b)
         def do_GET(self):
             u = urlparse(self.path); q = parse_qs(u.query)
-            if u.path in ("/app.js", "/style.css"):   # static code only, no data: served without the token
+            if u.path in ("/app.js", "/style.css", "/tile.js", "/tile.css"):   # static code only, no data: served without the token
                 return self._send(200, (STATIC / u.path[1:]).read_bytes(), "application/javascript" if u.path.endswith(".js") else "text/css")
             if not self._auth(q):
                 return self._send(401, {"error": "missing or invalid session token"})
             try:
-                if u.path in ("/", "/index.html"):
+                if u.path in ("/", "/tile", "/tile.html"):
+                    return self._send(200, (STATIC / "tile.html").read_bytes(), "text/html; charset=utf-8")
+                if u.path in ("/object", "/index.html"):
                     return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+                if u.path == "/api/tiles":
+                    order = (q.get("order") or ["recovery_deficit"])[0]
+                    if order not in agent.TILE_ORDERS:
+                        return self._send(400, {"error": "order must be one of " + ", ".join(agent.TILE_ORDERS)})
+                    return self._send(200, {"order": order, "tiles": agent.tiles_ranked(order), "pool": agent.pool, "readonly": agent.readonly,
+                                            "lr_manifest": agent.lr_manifest})
+                if u.path == "/api/tile":
+                    return self._send(200, agent.tile_view(q["tile"][0]))
                 if u.path in ("/app.js", "/style.css"):
                     return self._send(200, (STATIC / u.path[1:]).read_bytes(), "application/javascript" if u.path.endswith(".js") else "text/css")
                 if u.path == "/api/samples":
@@ -67,7 +80,8 @@ def make_handler(agent, token):
                     return self._send(200, {"round": agent.state["round"], "policy_version": agent.model.version, "pool": agent.pool,
                                             "n_feedback": agent.memory.count(),
                                             "diagnosed_pool": agent.state.get("diagnosed_pool"),
-                                            "startup_diagnose_pool": bool(getattr(agent, "startup_diagnose_pool", False))})
+                                            "startup_diagnose_pool": bool(getattr(agent, "startup_diagnose_pool", False)),
+                                            "readonly": agent.readonly, "lr_manifest": agent.lr_manifest})
                 return self._send(404, {"error": "not found"})
             except Exception as e:
                 return self._send(500, {"error": f"{type(e).__name__}: {e}"})
@@ -75,6 +89,8 @@ def make_handler(agent, token):
             u = urlparse(self.path); q = parse_qs(u.query)
             if not self._auth(q):
                 return self._send(401, {"error": "missing or invalid session token"})
+            if agent.readonly:
+                return self._send(403, {"error": "read-only session (e.g. Vaihingen val demo): feedback, repairs and policy updates are disabled"})
             n = int(self.headers.get("Content-Length") or 0)
             if n > 1_000_000:
                 return self._send(413, {"error": "too large"})
@@ -82,6 +98,10 @@ def make_handler(agent, token):
                 d = json.loads(self.rfile.read(n) or b"{}")
                 if u.path == "/api/diagnose_pool":
                     return self._send(200, agent.diagnose_pool())
+                if u.path == "/api/tile/repair_all":
+                    return self._send(200, agent.tile_repair_all(d["tile"], bool(d.get("only_flagged", False))))
+                if u.path == "/api/tile/batch":
+                    return self._send(200, agent.tile_batch(d["tile"], [int(i) for i in d["objs"]], d["decision"], float(d.get("active_ms", 0))))
                 if u.path == "/api/repair":
                     return self._send(200, {"candidate": agent.repair(d["tile"], int(d["obj"]), d.get("action"))})
                 if u.path == "/api/feedback":
@@ -97,9 +117,14 @@ def make_handler(agent, token):
                 return self._send(500, {"error": f"{type(e).__name__}: {e}"})
     return H
 
-def serve(port=8765, pool="A_agent_feedback", use_sam=True, token=None, workdir=None, block=True, diagnose_pool=False):
+def serve(port=8765, pool="A_agent_feedback", use_sam=True, token=None, workdir=None, block=True, diagnose_pool=False,
+          dataset_dir=None, gsd_cm=15.0, allow_val=False, readonly=False):
     token = token or secrets.token_urlsafe(24)
-    agent = Agent(pool=pool, use_sam=use_sam, workdir=workdir)
+    agent = Agent(pool=pool, use_sam=use_sam, workdir=workdir, dataset_dir=dataset_dir, gsd_cm=gsd_cm, allow_val=allow_val, readonly=readonly)
+    if agent.lr_manifest:
+        m = agent.lr_manifest
+        print(f"[lr-output] {m['lr_output_dir']}: {m['tiles']} tiles, {m['objects']} boxes, partitions {m['partitions']}"
+              + (" (READ-ONLY)" if agent.readonly else ""), flush=True)
     agent.startup_diagnose_pool = bool(diagnose_pool)
     if diagnose_pool:
         summ = agent.diagnose_pool()
@@ -121,5 +146,11 @@ if __name__ == "__main__":
     ap.add_argument("--pool", default="A_agent_feedback", choices=["A_agent_feedback", "B_independent_validation", "C_downstream_detector_dev"])
     ap.add_argument("--diagnose-pool", action="store_true", help="run lightweight batch diagnosis (no SAM) at startup and open the priority queue")
     ap.add_argument("--no-sam", action="store_true", help="disable SAM-based repair procedures (classical tools only)")
+    ap.add_argument("--lr-output-dir", "--dataset-dir", dest="lr_output_dir", default=None,
+                    help="open a Label Refiner OUTPUT directory directly (images/ + YOLO-OBB labels/ [+ refinement_report.csv]); overrides --pool")
+    ap.add_argument("--gsd-cm", type=float, default=15.0, help="ground sample distance of --lr-output-dir imagery (COWC = 15)")
+    ap.add_argument("--allow-val", action="store_true", help="allow Vaihingen (val city) tiles; such sessions are forced read-only")
+    ap.add_argument("--readonly", action="store_true", help="view only: feedback, repairs and policy updates disabled")
     a = ap.parse_args()
-    serve(a.port, a.pool, not a.no_sam, diagnose_pool=a.diagnose_pool)
+    serve(a.port, a.pool, not a.no_sam, diagnose_pool=a.diagnose_pool, dataset_dir=a.lr_output_dir, gsd_cm=a.gsd_cm,
+          allow_val=a.allow_val, readonly=a.readonly)

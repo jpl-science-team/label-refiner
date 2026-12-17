@@ -35,20 +35,37 @@ def _contour(mask):
     return [c.reshape(-1, 2).tolist() for c in cs] if cs else None
 
 class Agent:
-    def __init__(self, pool="A_agent_feedback", workdir=None, use_sam=True, session="default"):
+    def __init__(self, pool="A_agent_feedback", workdir=None, use_sam=True, session="default", dataset_dir=None,
+                 gsd_cm=15.0, allow_val=False, readonly=False):
         self.lock = threading.RLock()
         self.workdir = Path(workdir or ROOT)
         self.session = session
-        man = load_manifest()
-        ids = {t["tile_id"] for t in man["tiles"] if t["pool"] == pool}
-        assert pool != "D_sealed_final_test"
-        self.pool = pool
-        self.tiles = {t["tile_id"]: t for t in load_pool_tiles() if t["tile_id"] in ids}
+        self.readonly = bool(readonly)
+        self.lr_manifest = None
+        state_name = "state.json"
+        if dataset_dir is not None:
+            # v2: open a Label Refiner OUTPUT directory directly (images/ + YOLO-OBB labels/ [+ refinement_report.csv])
+            from staging.lr_output import load_lr_output_dir
+            tiles, self.lr_manifest = load_lr_output_dir(dataset_dir, gsd_cm=gsd_cm, allow_val=allow_val)
+            ds = self.lr_manifest["ds_key"]
+            DS_SETTINGS.setdefault(ds, dict(gsd_m=gsd_cm / 100.0, lr_car=4.5 / (gsd_cm / 100.0), box_half=None, cop=False))
+            self.pool = "lr_output:" + Path(dataset_dir).resolve().name
+            self.tiles = tiles
+            if any(t["partition"] == "cowc_val_readonly" for t in tiles.values()):
+                self.readonly = True
+            import hashlib as _h
+            state_name = "state_lr_" + _h.sha256(str(Path(dataset_dir).resolve()).encode()).hexdigest()[:12] + ".json"
+        else:
+            man = load_manifest()
+            ids = {t["tile_id"] for t in man["tiles"] if t["pool"] == pool}
+            assert pool != "D_sealed_final_test"
+            self.pool = pool
+            self.tiles = {t["tile_id"]: t for t in load_pool_tiles() if t["tile_id"] in ids}
         self.use_sam = use_sam
         self._sam = None; self._adapters = {}
         self._imgs = {}
         self.memory = Memory(self.workdir / "agent/memory/reclaim_memory.sqlite")
-        self.state_path = self.workdir / "gui/session/state.json"
+        self.state_path = self.workdir / "gui/session" / state_name
         self.state = json.loads(self.state_path.read_text()) if self.state_path.exists() else {"round": 0, "objects": {}, "active_policy": "policy_v0"}
         self.vdir = self.workdir / "agent/policy/versions"
         self.model = self._load_or_init_policy()
@@ -93,7 +110,10 @@ class Agent:
 
     def baseline_boxes(self, tile_id):
         from agent.tools.segmentation import yolo8_to_obb
-        t = self.tiles[tile_id]; d = ROOT / "datasets/baseline/label_refiner_outputs" / t["ds"]
+        t = self.tiles[tile_id]
+        if "baseline_obbs" in t:
+            return [list(o) for o in t["baseline_obbs"]], t["report"]
+        d = ROOT / "datasets/baseline/label_refiner_outputs" / t["ds"]
         lines = [l for l in (d / "labels" / f"{tile_id}.txt").read_text().split("\n") if l.strip()]
         rep = sorted([r for r in csv.DictReader(open(d / "refinement_report.csv")) if r["image"] == tile_id + ".png"], key=lambda r: int(r["box"]))
         return [yolo8_to_obb([float(v) for v in l.split()[1:9]], t["size"], t["size"]) for l in lines], rep
@@ -202,7 +222,9 @@ class Agent:
                 ranking, p = self.model.ranking(x)
                 repairs = [a for a in ranking if a != "keep_original"]
                 p_best = float(max(p[a] for a in repairs)) if repairs else 0.5
+                p_keep = float(p.get("keep_original", 0.5))
                 recs.append({"id": self.oid(tid, i), "image": tid, "w_image": len(t["points"]), "x": x, "f": 1.0 - p_best,
+                             "f_gui": 0.5 * (1.0 - p_keep) + 0.5 * (0.75 if flagged else 0.25),
                              "p_best": p_best, "verified": status != "unverified", "compute_cost": 1.0, "flagged": flagged,
                              "suspected_failure": dg["suspected_failure"], "baseline_flagged": bflag, "suspected": susp,
                              "status": status, "obj": i, "diagnosed": bool(st.get("diagnosed_policy") or "diagnosis" in st)})
@@ -395,7 +417,8 @@ class Agent:
     def policy_update(self, note=""):
         """Refit p_theta from ALL human experiences in memory; save as the next immutable version."""
         with self.lock:
-            exps = [e for e in self.memory.all() if e["feedback_kind"] == "human"]
+            exps = [e for e in self.memory.all() if e["feedback_kind"] == "human"
+                    and self.tiles.get(e["tile_id"], {}).get("partition") != "cowc_eval_fresh"]   # v2: fresh-eval feedback never trains
             m = RepairEffectivenessModel(list(ACTIONS), len(FEATURE_NAMES), tau=0.70, version=next_version(self.model.version))
             while (self.vdir / f"{m.version}.json").exists():
                 m.version = next_version(m.version)
@@ -457,3 +480,95 @@ class Agent:
                     "active_ms_total": sum(e["active_ms"] or 0 for e in exps), "failure_categories": cats,
                     "procedures": sorted(procedure_table(exps).values(), key=lambda r: -r["successes"])[:20],
                     "round_stats": self.state.get("round_stats", []), "policy_versions": self.memory.policy_versions()}
+
+
+    # ---------------- v2: full-tile inspection, correction and recovery ---------------------------------
+    TILE_ORDERS = ("recovery_deficit", "union_bound", "tile_completion", "alpha")
+
+    def _tile_records(self):
+        recs = self._priority_scores()
+        by = {}
+        for r in recs:
+            by.setdefault(r["image"], []).append(r)
+        return recs, by
+
+    def tiles_ranked(self, order="recovery_deficit"):
+        """Tile queue. recovery_deficit: tile score = best greedy recovery-deficit value of its unverified objects
+        (agent/verification/acquisition_v2), with f = the GUI cold-start estimate f_gui (policy + diagnosis flag);
+        union_bound: v1 sum of recovery-aware priorities; tile_completion: fewest flagged unverified first; alpha."""
+        from agent.verification.acquisition_v2 import recovery_deficit_scores, tile_completion_scores
+        assert order in self.TILE_ORDERS, order
+        with self.lock:
+            recs, by = self._tile_records()
+            rr = [dict(r, f=r["f_gui"]) for r in recs]
+            rd = recovery_deficit_scores(rr)
+            tc = tile_completion_scores(rr)
+            out = []
+            for tid, rs in by.items():
+                unv = [r for r in rs if not r["verified"]]
+                D = sum(r["f_gui"] for r in unv)
+                row = {"tile_id": tid, "n": len(rs), "verified": len(rs) - len(unv), "flagged_unverified": sum(1 for r in unv if r["flagged"]),
+                       "recovery_deficit": round(D, 3), "p_no_error_poisson": round(float(np.exp(-D)), 4),
+                       "union_bound_rhat": round(max(0.0, 1.0 - sum(r["f"] for r in unv)), 4),
+                       "partition": self.tiles[tid].get("partition"),
+                       "score_recovery_deficit": round(max([rd[r["id"]] for r in unv] or [0.0]), 6),
+                       "score_union_bound": round(sum(r["priority_score"] for r in rs), 6),
+                       "score_tile_completion": round(max([tc[r["id"]] for r in unv] or [-1.0]), 6)}
+                out.append(row)
+            if order == "alpha":
+                out.sort(key=lambda r: r["tile_id"])
+            else:
+                k = {"recovery_deficit": "score_recovery_deficit", "union_bound": "score_union_bound", "tile_completion": "score_tile_completion"}[order]
+                out.sort(key=lambda r: (r["verified"] == r["n"], -r[k], r["tile_id"]))
+            for n, r in enumerate(out):
+                r["rank"] = n + 1
+            return out
+
+    def tile_view(self, tile_id):
+        """All objects of one tile at once: original box, current candidate (if generated), status, flags, f."""
+        with self.lock:
+            t = self.tiles[tile_id]
+            recs, by = self._tile_records()
+            base, rep = self.baseline_boxes(tile_id)
+            objs = []
+            for r in sorted(by.get(tile_id, []), key=lambda r: r["obj"]):
+                st = self.state["objects"].get(self.oid(tile_id, r["obj"]), {})
+                cand = st.get("candidate")
+                objs.append({"obj": r["obj"], "point": t["points"][r["obj"]], "original_obb": [float(v) for v in base[r["obj"]]],
+                             "candidate": None if not cand else {"action": cand["action"], "obb": cand["obb"], "ok": cand.get("ok", True)},
+                             "final_obb": st.get("final_obb"), "status": r["status"], "flagged": r["flagged"],
+                             "suspected_failure": r["suspected_failure"], "f": round(r["f_gui"], 3), "baseline_source": rep[r["obj"]].get("source")})
+            unv = [o for o in objs if o["status"] == "unverified"]
+            s = DS_SETTINGS[t["ds"]]
+            return {"tile_id": tile_id, "pool": self.pool, "ds": t["ds"], "gsd_m": s["gsd_m"], "partition": t.get("partition"),
+                    "source_image": t.get("source_image"), "n": len(objs), "verified": len(objs) - len(unv),
+                    "recovery_deficit": round(sum(o["f"] for o in unv), 3), "readonly": self.readonly, "objects": objs,
+                    "work_order": [o["obj"] for o in sorted(unv, key=lambda o: (-o["f"], o["obj"]))]}
+
+    def tile_repair_all(self, tile_id, only_flagged=False):
+        """Generate the policy's first repair candidate for every unverified object of the tile (lazy SAM)."""
+        with self.lock:
+            t0 = time.time(); n = 0
+            for i in range(len(self.tiles[tile_id]["points"])):
+                st = self.state["objects"].get(self.oid(tile_id, i), {})
+                if st.get("status", "unverified") != "unverified" or st.get("candidate"):
+                    continue
+                if only_flagged and not st.get("flagged", True):
+                    continue
+                self._ensure(tile_id, i); n += 1
+            self.log({"event": "tile_repair_all", "tile": tile_id, "generated": n, "s": round(time.time() - t0, 2)})
+            return {"generated": n, "runtime_s": round(time.time() - t0, 2), "tile": self.tile_view(tile_id)}
+
+    def tile_batch(self, tile_id, objs, decision, active_ms=0):
+        """Batch human decision over several objects of one tile (approve_repair / keep_original / quarantine)."""
+        assert decision in ("approve_repair", "keep_original", "quarantine"), decision
+        done = []
+        for i in objs:
+            st = self.state["objects"].get(self.oid(tile_id, int(i)), {})
+            if st.get("status", "unverified") != "unverified":
+                continue
+            if decision == "approve_repair" and not st.get("candidate"):
+                continue
+            self.feedback(tile_id, int(i), decision, None, None, {"batch": True}, "tile batch", active_ms / max(1, len(objs)))
+            done.append(int(i))
+        return {"applied": done, "tile": self.tile_view(tile_id)}

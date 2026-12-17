@@ -1,0 +1,16 @@
+{
+ "note": "EXPLORATORY (NOT pre-registered; added after seeing ranking_v2.json). Sensitivity check for a known caveat:\nEAGLE label points are the CENTRES of the human OBBs, so centre-consistency features may carry reference information\nthat real COWC dots (approximate human clicks) would not. Re-runs the neural ranker and logistic+diag with\ncenter_to_point and center_to_mask removed. Results are reported as exploratory only; criteria are unchanged.",
+ "neural_ranker_no_center": [],
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4
+ ],
+ "pooled": {
+  "mean_iou": 0.8000022151471142,
+  "ge_0.7": 0.854978354978355,
+  "mean_iou_sd": 0.000592685885026388
+ }
+}

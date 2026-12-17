@@ -1,0 +1,105 @@
+{
+ "pixel_bias": {
+  "reclaim_fit_minarearect": {
+   "n": 462,
+   "mean_dL_px": -0.3887673365439995,
+   "mean_dW_px": -0.25885943794082383,
+   "mean_iou_vs_rasterized_source": 0.9378941473904119
+  },
+  "fit_minarearect_plus1_option": {
+   "n": 462,
+   "mean_dL_px": 0.6112326634560006,
+   "mean_dW_px": 0.7411405620591761,
+   "mean_iou_vs_rasterized_source": 0.8700146382577678
+  },
+  "label_refiner_mask_to_yolo_obb": {
+   "n": 462,
+   "mean_dL_px": -0.3887590527885195,
+   "mean_dW_px": -0.25885932853662735,
+   "mean_iou_vs_rasterized_source": 0.9378946069266457
+  },
+  "fit_pca_v1_plus1": {
+   "n": 462,
+   "mean_dL_px": 0.6760939499785206,
+   "mean_dW_px": 0.8075600265962649,
+   "mean_iou_vs_rasterized_source": 0.8635028801626902
+  },
+  "fit_pca_v2": {
+   "n": 462,
+   "mean_dL_px": -0.32390605002147943,
+   "mean_dW_px": -0.192439973403735,
+   "mean_iou_vs_rasterized_source": 0.9475848553526003
+  }
+ },
+ "pixel_bias_note": "human OBBs rasterized by pixel-centre sampling, then re-fitted; dL/dW = fitted - source (px)",
+ "label_refiner_corner_order": {
+  "tested": 1080,
+  "invalid_or_bowtie": 0,
+  "examples": []
+ },
+ "sam_color": {
+  "bgr_legacy": {
+   "all": {
+    "n": 462,
+    "mean_iou": 0.745482662141969,
+    "frac_ge_0.5": 0.9523809523809523,
+    "frac_ge_0.7": 0.7034632034632035
+   },
+   "runtime_s": 172.1,
+   "encoder_calls": 39,
+   "rejected": 2,
+   "by_pool": {
+    "A_agent_feedback": {
+     "n": 403,
+     "mean_iou": 0.7463601146140093,
+     "frac_ge_0.5": 0.9528535980148883,
+     "frac_ge_0.7": 0.7022332506203474
+    },
+    "B_independent_validation": {
+     "n": 59,
+     "mean_iou": 0.7394892155956592,
+     "frac_ge_0.5": 0.9491525423728814,
+     "frac_ge_0.7": 0.711864406779661
+    }
+   }
+  },
+  "rgb": {
+   "all": {
+    "n": 462,
+    "mean_iou": 0.7503592039429237,
+    "frac_ge_0.5": 0.9675324675324676,
+    "frac_ge_0.7": 0.696969696969697
+   },
+   "runtime_s": 161.3,
+   "encoder_calls": 39,
+   "rejected": 1,
+   "by_pool": {
+    "A_agent_feedback": {
+     "n": 403,
+     "mean_iou": 0.753354855636413,
+     "frac_ge_0.5": 0.9727047146401985,
+     "frac_ge_0.7": 0.7022332506203474
+    },
+    "B_independent_validation": {
+     "n": 59,
+     "mean_iou": 0.7298973796636669,
+     "frac_ge_0.5": 0.9322033898305084,
+     "frac_ge_0.7": 0.6610169491525424
+    }
+   }
+  },
+  "delta_rgb_minus_bgr": {
+   "mean_iou": 0.004876541800954833,
+   "ci95": [
+    -0.0009138323225622052,
+    0.010765428619086841
+   ],
+   "n_changed_gt_0.01": 226,
+   "n_better": 131,
+   "n_worse": 95,
+   "flip_to_ge_0.7": 18,
+   "flip_to_lt_0.7": 21
+  },
+  "note": "Object-level bootstrap (2000). Two-pass box from the UNCHANGED Label Refiner functions, EAGLE CLI settings, original view."
+ }
+}

@@ -59,3 +59,11 @@ Seg-RSI, CorrMem, A²LC, MISeg-Agent, Contextual Active Model Selection, Box-Lev
 
 ## Governance
 No detector training or weight updates; no Vector or flight configuration changes; no A: drive access; sealed COWC test scenes (Potsdam, Columbus) and EAGLE final-test images are never read (`reclaim_io.py` asserts against sealed paths).
+
+
+## v2 (Dec 17, 2026) — see reports/RECLAIM_V2_EVALUATION.md
+- **Open a Label Refiner output directly (primary COWC workflow, no needs_refinement sorting):**
+  `/workspace/miniforge3/envs/reclaim/bin/python gui/server.py --lr-output-dir <refine_labels.py out_dir> --gsd-cm 15`
+  ("/" = full-tile Recovery view, default order = recovery deficit; "/object" = v1 per-vehicle Workbench). Helper: `staging/stage_cowc.py`.
+- SAM now receives RGB (`SamBackend(color="rgb")`); v1 scripts pin `bgr_legacy`. PCA fitters use the pixel-centre convention.
+- New: `agent/diagnosis/candidate_diagnostics.py`, `agent/policy/neural_ranker.py`, `agent/verification/acquisition_v2.py`, `manifests/pools_v2.json`, `experiments/v2/`.
