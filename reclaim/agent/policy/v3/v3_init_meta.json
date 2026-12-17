@@ -1,0 +1,39 @@
+{
+ "excluded_features": {
+  "diagnostics": [
+   "center_to_point",
+   "center_to_mask"
+  ],
+  "descriptors": [
+   "is_grayscale",
+   "clip_lo_frac",
+   "high_key",
+   "footprint_px",
+   "cand_center_off"
+  ]
+ },
+ "n_objects": 462,
+ "K": 12,
+ "actions": [
+  "keep_original",
+  "lr_two_pass@clahe",
+  "lr_two_pass@gamma_correction",
+  "lr_two_pass@percentile_norm",
+  "lr_two_pass@gray_to_rgb_variants",
+  "sam_multimask_plausible@clahe",
+  "sam_alt_axis_points",
+  "sam_negative_flanks",
+  "shadow_exclusion_refit",
+  "symmetric_pca_refit",
+  "contour_local@clahe",
+  "size_prior_clamp"
+ ],
+ "feature_dim": 60,
+ "sha256": {
+  "v3_init_neural.pt": "50a2b791555a5643fc32901f8ce0f6ca7cc8876b5e5c01c8b62613b4e39f0ec6",
+  "v3_init_logistic.json": "6d9b2d0e320f69316440ff08076b2e91886eb929ea412b3e558e6ad30c67e666",
+  "eagle_init_training_set.npz": "c13a734f02752dc995942dec8b2db599dd67bb1ba24ed0ad9ad4fd6e0eb7256c"
+ },
+ "supervision": "SIMULATED complete geometry (EAGLE human OBBs), 3 authorized dev source images; no COWC data",
+ "domain_note": "EAGLE 25 cm vs COWC 15 cm: some object descriptors are pixel-scaled; v3_init is a cold-start prior only"
+}

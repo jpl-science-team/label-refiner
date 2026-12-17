@@ -483,7 +483,7 @@ class Agent:
 
 
     # ---------------- v2: full-tile inspection, correction and recovery ---------------------------------
-    TILE_ORDERS = ("recovery_deficit", "union_bound", "tile_completion", "alpha")
+    TILE_ORDERS = ("tile_completion", "recovery_deficit", "union_bound", "alpha")   # v3: tile_completion = operational default
 
     def _tile_records(self):
         recs = self._priority_scores()
@@ -492,7 +492,7 @@ class Agent:
             by.setdefault(r["image"], []).append(r)
         return recs, by
 
-    def tiles_ranked(self, order="recovery_deficit"):
+    def tiles_ranked(self, order="tile_completion"):
         """Tile queue. recovery_deficit: tile score = best greedy recovery-deficit value of its unverified objects
         (agent/verification/acquisition_v2), with f = the GUI cold-start estimate f_gui (policy + diagnosis flag);
         union_bound: v1 sum of recovery-aware priorities; tile_completion: fewest flagged unverified first; alpha."""

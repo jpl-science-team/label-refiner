@@ -1,6 +1,6 @@
 "use strict";
 // RECLAIM v2 full-tile Recovery view: every vehicle of a tile at once, colour-coded status, click to select,
-// per-object and batch decisions, tile queue ordered by recovery deficit (default) / union bound / tile completion / alpha.
+// per-object and batch decisions, tile queue ordered by tile completion (v3 default) / recovery deficit / union bound / alpha.
 const TOKEN = new URLSearchParams(location.search).get("token") || "";
 const $ = id => document.getElementById(id);
 async function api(path, body) {

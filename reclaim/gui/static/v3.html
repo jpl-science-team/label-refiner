@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>RECLAIM v3 — Human Verification</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="v3.css"></head>
+<body>
+<header class="top">
+  <div class="title">&#9678; RECLAIM v3 <span class="muted">· human verification</span></div>
+  <div class="right"><span id="bucketBadge" class="badge"></span><span id="modeBadge" class="badge"></span>
+    <span id="blindBadge" class="badge warn hidden">BLINDED REFERENCE — agent proposals hidden</span>
+    <span id="policyBadge" class="badge gray"></span><span id="noAuto" class="badge gray">auto-accept: OFF</span></div>
+</header>
+<main class="layout">
+  <aside class="queue">
+    <div class="qhead"><label>Order <select id="orderSel">
+      <option value="tile_completion" selected>Tile completion (default)</option><option value="recovery_deficit">Recovery deficit (v2)</option>
+      <option value="union_bound">Union bound (v1)</option><option value="uncertainty">Uncertainty</option><option value="random">Random</option>
+      <option value="alpha">Alphabetical</option></select></label><span id="qCount" class="chip"></span></div>
+    <ol id="tileList" class="tlist"></ol>
+    <div id="sessInfo" class="small muted"></div>
+  </aside>
+  <section class="center">
+    <div class="bar"><b id="tileName"></b><span id="tileProg" class="chip"></span><span id="tileCond" class="chip"></span><span class="sp"></span>
+      <label class="small dev"><input type="checkbox" id="showOrig" checked> originals</label>
+      <label class="small dev"><input type="checkbox" id="showProp" checked> proposals</label>
+      <label class="small">zoom <input type="range" id="zoom" min="1" max="5" step="0.5" value="1"></label></div>
+    <canvas id="cv" width="800" height="800"></canvas>
+    <div class="bar">
+      <button id="addMissing" title="+ : drag along a missed vehicle's long axis">+ Add missing vehicle</button>
+      <button id="completeTile" title="Every vehicle has a decision and every missed vehicle was added">Tile complete ✓</button>
+      <button id="nextTile" class="primary">Next tile ›</button>
+      <span id="mode" class="chip"></span></div>
+    <div class="small muted help" id="help"></div>
+  </section>
+  <aside class="side">
+    <h3>Vehicle <span id="vTitle"></span> <span id="vStatus" class="chip"></span></h3>
+    <div id="vInfo" class="small muted"></div>
+    <div id="candBox" class="dev"><div class="small"><b>Candidates</b> (ranked by NeuralRankerV3; logistic p shown for reference — never auto-accepted)</div>
+      <table id="candTbl" class="ctbl"></table></div>
+    <div class="btns dev">
+      <button data-d="approve_candidate" title="A">Approve shown (A)</button>
+      <button data-d="keep_original" title="K">Keep original (K)</button>
+      <button id="startEdit" title="M">Correct geometry (M)</button>
+      <button data-d="mark_duplicate" title="D">Duplicate (D)</button>
+      <button data-d="not_vehicle" title="N">Not a vehicle (N)</button>
+      <button data-d="quarantine" title="Q">Quarantine (Q)</button></div>
+    <div class="btns blind">
+      <button id="startRef" title="R">Draw reference box (R)</button>
+      <button data-d="mark_duplicate" title="D">Duplicate dot (D)</button>
+      <button data-d="not_vehicle" title="N">Not a vehicle (N)</button>
+      <button data-d="uncertain" title="U">Uncertain (U)</button></div>
+    <div id="editBox" class="edit hidden"><b>Editing</b> — drag along the car's long axis (front→back) on the image; W/S length, Z/X width,
+      Q/E rotate, arrows move (Shift = fine). <span id="editVals"></span>
+      <div><button id="saveEdit" class="primary">Save (Enter)</button> <button id="cancelEdit">Cancel (Esc)</button></div></div>
+    <div id="msg" class="small"></div>
+  </aside>
+</main>
+<script src="v3.js"></script>
+</body></html>

@@ -9,6 +9,9 @@ Launch:
   /workspace/miniforge3/envs/reclaim/bin/python gui/server.py [--port 8765] [--pool A_agent_feedback] [--no-sam]
   # v2 primary COWC workflow: open a Label Refiner OUTPUT directory directly (images/ + YOLO-OBB labels/)
   /workspace/miniforge3/envs/reclaim/bin/python gui/server.py --lr-output-dir <refine_labels.py out_dir> --gsd-cm 15
+  # v3 controlled human verification (frozen campaign buckets; see reports/RECLAIM_V3_HUMAN_PROTOCOL.md)
+  /workspace/miniforge3/envs/reclaim/bin/python gui/server.py --bucket cowc_feedback_pool --round R1
+  /workspace/miniforge3/envs/reclaim/bin/python gui/server.py --bucket cowc_reference_utah --round R1 --blinded-reference
 "/" = full-tile Recovery view (v2 default); "/object" = the v1 per-vehicle Workbench.
 """
 import argparse, hmac, json, secrets, sys, threading
@@ -49,7 +52,7 @@ def make_handler(agent, token):
                 if u.path in ("/object", "/index.html"):
                     return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
                 if u.path == "/api/tiles":
-                    order = (q.get("order") or ["recovery_deficit"])[0]
+                    order = (q.get("order") or ["tile_completion"])[0]   # v3: tile completion is the operational default
                     if order not in agent.TILE_ORDERS:
                         return self._send(400, {"error": "order must be one of " + ", ".join(agent.TILE_ORDERS)})
                     return self._send(200, {"order": order, "tiles": agent.tiles_ranked(order), "pool": agent.pool, "readonly": agent.readonly,
@@ -151,6 +154,23 @@ if __name__ == "__main__":
     ap.add_argument("--gsd-cm", type=float, default=15.0, help="ground sample distance of --lr-output-dir imagery (COWC = 15)")
     ap.add_argument("--allow-val", action="store_true", help="allow Vaihingen (val city) tiles; such sessions are forced read-only")
     ap.add_argument("--readonly", action="store_true", help="view only: feedback, repairs and policy updates disabled")
+    # ---- RECLAIM v3 controlled human-verification system (see reports/RECLAIM_V3_HUMAN_PROTOCOL.md) ----
+    ap.add_argument("--bucket", default=None, help="v3: frozen campaign bucket (cowc_feedback_pool, cowc_reference_utah, "
+                    "cowc_reference_heldout_dev_mosaics, pilot_usability, iaa_repeat, eagle_human_verification, eagle_blinded_agreement)")
+    ap.add_argument("--round", dest="round_id", default="R1", help="v3: feedback round id (one immutable log per bucket/round/pass)")
+    ap.add_argument("--pass-id", default=None, help="v3: annotation pass (default p1; iaa_repeat bucket uses iaa_repeat)")
+    ap.add_argument("--session-mode", default=None, help="v3: optional; must equal the bucket's frozen mode (or eval_audit for non-blinded buckets)")
+    ap.add_argument("--blinded-reference", action="store_true", help="v3: assert that the bucket is a blinded reference bucket")
+    ap.add_argument("--staged-manifest", default=None, help="v3: manifests/cowc_v3_staged_manifest.json (default)")
+    ap.add_argument("--annotator", default="bridgit")
     a = ap.parse_args()
+    if a.bucket:
+        from gui.server_v3 import serve_v3
+        from agent.core_v3 import BUCKET_MODES
+        if a.blinded_reference and BUCKET_MODES.get(a.bucket) != "blinded_reference":
+            raise SystemExit(f"--blinded-reference given but bucket {a.bucket} is not a blinded reference bucket")
+        serve_v3(a.port, a.bucket, a.round_id, a.staged_manifest, not a.no_sam, annotator=a.annotator, pass_id=a.pass_id,
+                 session_mode=a.session_mode)
+        raise SystemExit(0)
     serve(a.port, a.pool, not a.no_sam, diagnose_pool=a.diagnose_pool, dataset_dir=a.lr_output_dir, gsd_cm=a.gsd_cm,
           allow_val=a.allow_val, readonly=a.readonly)
