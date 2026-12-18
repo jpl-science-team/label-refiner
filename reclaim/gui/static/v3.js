@@ -15,6 +15,7 @@ async function api(path, body) {
 }
 let S = null, tiles = [], T = null, img = null, sel = null, C = null, shownIdx = null, edit = null, editKind = null, zoom = 1;
 let showRefPoints = false;
+let openSeq = 0;   // increments per openTile call; stale responses from an earlier click are ignored
 let active = 0, last = Date.now(), tSel = 0, tEditStart = null;
 ["mousemove", "keydown", "wheel", "pointerdown", "input"].forEach(e => addEventListener(e, () => { const n = Date.now(); if (n - last < 30000) active += n - last; last = n; }, {passive: true}));
 const msg = (t, bad) => { $("msg").textContent = t; $("msg").style.color = bad ? "#fca5a5" : "#9ca3af"; };
@@ -61,15 +62,29 @@ async function loadQueue() {
   }
 }
 async function openTile(tid) {
+  const seq = ++openSeq;
   edit = null; editKind = null; C = null; shownIdx = null; $("editBox").classList.add("hidden");
-  T = await api("/api/v3/tile?tile=" + encodeURIComponent(tid));
+  try { await openTileInner(tid, seq); }
+  catch (e) { if (seq === openSeq) msg("Could not open tile: " + (e && e.message ? e.message : e) + " - click the tile in the list to retry", true); }
+}
+async function openTileInner(tid, seq) {
+  const tv = await api("/api/v3/tile?tile=" + encodeURIComponent(tid));
+  if (seq !== openSeq) return;
+  T = tv;
   if (T.blinded) {
     // Always open point-free unless already toggled ON in this session log
     showRefPoints = Boolean(T.overlay_visible);
     $("toggleRefPoints").checked = showRefPoints;
   }
   const b = await api("/api/v3/image?tile=" + encodeURIComponent(tid));
-  img = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.src = URL.createObjectURL(b); });
+  if (seq !== openSeq) return;
+  if (!(b instanceof Blob) || !b.type.startsWith("image/")) throw new Error("tile image request did not return an image");
+  const url = URL.createObjectURL(b);
+  try {
+    img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im);
+      im.onerror = () => rej(new Error("tile image could not be decoded")); im.src = url; });
+  } finally { URL.revokeObjectURL(url); }
+  if (seq !== openSeq) return;
   $("tileName").textContent = T.name; $("tileProg").textContent = T.decided + "/" + T.n + (T.complete ? " ✓" : "");
   $("tileCond").textContent = T.imaging_condition;
   sel = T.blinded ? null : (T.work_order[0] !== undefined ? T.work_order[0] : (T.objects[0] ? T.objects[0].obj : null));
@@ -218,4 +233,4 @@ addEventListener("keydown", e => {
     : (S.conventional ? "Conventional inspection baseline (raw VS Label Refiner boxes, no RECLAIM ranking): K keep original · M correct geometry · D duplicate · N not a vehicle · Q quarantine · + add missed vehicle · Tab next"
       : (S.protocol_arm === "binary_verification" ? "Binary verification arm (geometry editing disabled): A approve shown · X reject candidate · K keep original · D duplicate · N not a vehicle · Q quarantine · Tab next"
         : "A approve the shown (white) candidate · click a row to show an alternative · K keep original · M correct geometry · D duplicate · N not a vehicle · Q quarantine · + add missed vehicle · Tab next"));
-  $("sessInfo").textContent = S.records + " records" + (S.excluded_protocol_arm_tiles ? " · " + S.excluded_protocol_arm_tiles + " arm tiles excluded" : "") + " · log " + S.log; await loadQueue(); if (tiles.length) openTile(tiles[0].tile_id); })();
+  $("sessInfo").textContent = S.records + " records" + (S.excluded_protocol_arm_tiles ? " · " + S.excluded_protocol_arm_tiles + " arm tiles excluded" : "") + " · log " + S.log; await loadQueue(); if (tiles.length) await openTile(tiles[0].tile_id); })().catch(e => msg("Could not start session: " + (e && e.message ? e.message : e), true));

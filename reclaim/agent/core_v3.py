@@ -195,6 +195,7 @@ class AgentV3:
         self.workdir = Path(workdir or ROOT)
         self.use_sam = use_sam
         self.lock = threading.RLock()
+        self.compute_lock = threading.RLock()   # serializes SAM / candidate computation without blocking GUI reads
         if eagle_tiles is not None:
             raise PART.PartitionError("eagle_tiles overrides are disabled: EAGLE tiles come only from the canonical partition manifest")
         if tiles is not None:
@@ -460,44 +461,62 @@ class AgentV3:
     def candidates(self, tid, i):
         """All 12 candidates for one vehicle, ranked by the active NeuralRankerV3 (logistic + stateless logged too)."""
         self._ensure_blind_ok()
+        key = (self.oid(tid, i), self.neural.version, self.logistic.version)
         with self.lock:
-            key = (self.oid(tid, i), self.neural.version, self.logistic.version)
             if key in self.cands:
                 return self.cands[key]
-            t0 = time.time()
-            raw_key = self.oid(tid, i)
-            pk = self.cache_dir / (hashlib.sha1(f"{raw_key}|{self.tiles[tid]['objects'][i]['original_obb']}|{self.use_sam}".encode()).hexdigest() + ".pkl")
-            if pk.exists():
-                out, x, susp = pickle.loads(pk.read_bytes())
-            else:
-                out, x, susp = self._object_features(tid, i, ACTION_LIST)
-                pk.write_bytes(pickle.dumps((out, x, susp)))
-            diag = {a: out[a]["diag"] for a in ACTION_LIST}
-            F = features_v3(diag, x, ACTION_LIST)
-            s_nn = self.neural.scores(F)
-            Dm = np.array([[diag[a][n] for n in DIAG_NAMES] for a in ACTION_LIST])
-            p_lg = self.logistic.probs(Dm, np.array(x))
-            s_st = stateless_diagnostic_scores(diag)
-            order = [int(k) for k in np.argsort(-s_nn, kind="stable")]
-            res = {"tile_id": tid, "obj": i, "actions": ACTION_LIST, "obbs": [out[a]["obb"] for a in ACTION_LIST],
-                   "ok": [out[a]["ok"] for a in ACTION_LIST], "diag": [diag[a] for a in ACTION_LIST], "x": x,
-                   "suspected_failure": susp, "scores_neural": [float(v) for v in s_nn], "probs_logistic": [float(v) for v in p_lg],
-                   "scores_stateless": [float(s_st[a]) for a in ACTION_LIST], "rank_neural": order,
-                   "proposed_action": ACTION_LIST[order[0]], "logistic_top_action": ACTION_LIST[int(np.argmax(p_lg))],
-                   "f_logistic": float(1.0 - p_lg[ACTION_LIST.index("keep_original")]), "p_best_logistic": float(p_lg.max()),
-                   "policy": self.policy_info(), "compute_s": round(time.time() - t0, 2), "auto_accept": False}
-            self.cands[key] = res
-            self.fcache[self.oid(tid, i)] = (res["f_logistic"], res["p_best_logistic"])
-            return res
+        # Slow SAM / candidate computation runs under compute_lock only, so tile, image and queue requests
+        # (which take self.lock) are never blocked behind it.
+        with self.compute_lock:
+            with self.lock:
+                if key in self.cands:
+                    return self.cands[key]
+            return self._candidates_compute(tid, i, key)
+
+    def _candidates_compute(self, tid, i, key):
+        # caller holds compute_lock; self.lock is NOT held here so GUI reads stay responsive
+        t0 = time.time()
+        raw_key = self.oid(tid, i)
+        pk = self.cache_dir / (hashlib.sha1(f"{raw_key}|{self.tiles[tid]['objects'][i]['original_obb']}|{self.use_sam}".encode()).hexdigest() + ".pkl")
+        if pk.exists():
+            out, x, susp = pickle.loads(pk.read_bytes())
+        else:
+            out, x, susp = self._object_features(tid, i, ACTION_LIST)
+            pk.write_bytes(pickle.dumps((out, x, susp)))
+        diag = {a: out[a]["diag"] for a in ACTION_LIST}
+        F = features_v3(diag, x, ACTION_LIST)
+        s_nn = self.neural.scores(F)
+        Dm = np.array([[diag[a][n] for n in DIAG_NAMES] for a in ACTION_LIST])
+        p_lg = self.logistic.probs(Dm, np.array(x))
+        s_st = stateless_diagnostic_scores(diag)
+        order = [int(k) for k in np.argsort(-s_nn, kind="stable")]
+        res = {"tile_id": tid, "obj": i, "actions": ACTION_LIST, "obbs": [out[a]["obb"] for a in ACTION_LIST],
+               "ok": [out[a]["ok"] for a in ACTION_LIST], "diag": [diag[a] for a in ACTION_LIST], "x": x,
+               "suspected_failure": susp, "scores_neural": [float(v) for v in s_nn], "probs_logistic": [float(v) for v in p_lg],
+               "scores_stateless": [float(s_st[a]) for a in ACTION_LIST], "rank_neural": order,
+               "proposed_action": ACTION_LIST[order[0]], "logistic_top_action": ACTION_LIST[int(np.argmax(p_lg))],
+               "f_logistic": float(1.0 - p_lg[ACTION_LIST.index("keep_original")]), "p_best_logistic": float(p_lg.max()),
+               "policy": self.policy_info(), "compute_s": round(time.time() - t0, 2), "auto_accept": False}
+        self.cands[key] = res
+        self.fcache[self.oid(tid, i)] = (res["f_logistic"], res["p_best_logistic"])
+        return res
 
     def f_estimate(self, tid, i):
         """f_i = 1 - P_logistic(success | keep_original): probability the ORIGINAL box is wrong (needs only the
         keep_original candidate's diagnostics: 1 SAM decoder call). Cached."""
         k = self.oid(tid, i)
-        if k in self.fcache:
-            return self.fcache[k]
+        with self.lock:
+            if k in self.fcache:
+                return self.fcache[k]
         if self.blinded or self.conventional:
             return None
+        with self.compute_lock:   # never hold self.lock while SAM runs (see candidates)
+            with self.lock:
+                if k in self.fcache:
+                    return self.fcache[k]
+            return self._f_estimate_compute(tid, i, k)
+
+    def _f_estimate_compute(self, tid, i, k):
         pk = self.cache_dir / (hashlib.sha1(f"f|{k}|{self.tiles[tid]['objects'][i]['original_obb']}|{self.use_sam}".encode()).hexdigest() + ".pkl")
         if pk.exists():
             out, x = pickle.loads(pk.read_bytes())
@@ -515,8 +534,7 @@ class AgentV3:
             for tid in sorted(self.tiles):
                 for i in range(len(self.tiles[tid]["objects"])):
                     try:
-                        with self.lock:
-                            self.f_estimate(tid, i)
+                        self.f_estimate(tid, i)
                     except Exception:
                         pass
         self._prefetch_thread = threading.Thread(target=run, daemon=True); self._prefetch_thread.start()
@@ -621,6 +639,13 @@ class AgentV3:
         return DEV_DECISIONS
 
     def decide(self, tid, i, decision, obb=None, action=None, timing=None, note=""):
+        # Populate the candidate cache BEFORE taking self.lock, so a slow SAM computation inside decide
+        # never blocks tile / image / queue requests from other threads.
+        if not (self.blinded or self.conventional) and tid in self.tiles and i in self.visible_objects(tid):
+            try:
+                self.candidates(tid, i)
+            except Exception:
+                pass                                      # re-raised below, inside the validated path
         with self.lock:
             allowed = self._allowed_decisions()
             if decision not in allowed:
