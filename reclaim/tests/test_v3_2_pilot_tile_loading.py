@@ -12,7 +12,7 @@ import cv2, numpy as np, pytest
 from evaluation.metrics import obb_corners
 
 ROOT = Path(__file__).resolve().parents[1]
-PILOT = json.loads((ROOT / "manifests/canonical_partitions.json").read_text())["buckets"]["pilot_usability"]["tiles"]
+PILOT = json.loads((ROOT / "manifests/canonical_partitions.json").read_text(encoding="utf-8"))["buckets"]["pilot_usability"]["tiles"]
 
 
 def _port():
@@ -47,7 +47,7 @@ def pilot_tiles(tmp):
 
 def test_v3_js_parses_and_reports_tile_load_errors():
     js = ROOT / "gui/static/v3.js"
-    src = js.read_text()
+    src = js.read_text(encoding="utf-8")
     node = shutil.which("node")
     if node:
         r = subprocess.run([node, "--check", str(js)], capture_output=True, text=True)
@@ -55,7 +55,7 @@ def test_v3_js_parses_and_reports_tile_load_errors():
     # image decode failures must reject (not hang openTile), and startup / tile errors must be shown
     assert "im.onerror" in src
     assert "Could not open tile" in src and "Could not start session" in src
-    html = (ROOT / "gui/static/v3.html").read_text()
+    html = (ROOT / "gui/static/v3.html").read_text(encoding="utf-8")
     assert 'id="tileLoading"' in html and "Loading tile…" in html
     assert 'id="candStatus"' in html and "Computing candidates (SAM)…" in src
     assert "setTileLoading(true" in src and 'setCandStatus("Computing candidates (SAM)…")' in src
@@ -109,8 +109,8 @@ def test_pilot_tile_image_and_candidates_load_while_candidates_compute(tmp_path)
 
 
 def test_next_tile_skips_finished_tiles_and_editor_and_busy_ui_present():
-    src = (ROOT / "gui/static/v3.js").read_text()
-    html = (ROOT / "gui/static/v3.html").read_text()
+    src = (ROOT / "gui/static/v3.js").read_text(encoding="utf-8")
+    html = (ROOT / "gui/static/v3.html").read_text(encoding="utf-8")
     # Next tile searches forward for an unfinished tile, then wraps to earlier unfinished tiles
     assert "function nextUnfinishedTile()" in src and "if (!t.complete" in src
     assert "$(\"nextTile\").onclick = () => goNextUnfinished();" in src
