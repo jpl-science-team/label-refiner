@@ -237,3 +237,14 @@ Source: the manifest rows of `/workspace/eagle-audit/manifests/optional_dev_cali
 - **One annotator:** IAA is intra-annotator unless a second annotator is added.
 - **Planning hours are estimates.**
 - **No acceptance bar beyond H1–H6 was agreed.**
+
+
+---
+
+## v3.3 Readiness Audit Amendment (`reclaim-v3.3-audit-amendment`)
+
+Without modifying any frozen hypotheses (H1–H6), thresholds, experimental conditions, stop criteria, or `canonical_partitions.json` (`v3.1-lock-1`, `faa1405a…`), the v3.3 audit (`manifests/reclaim_v3_3_freeze.json`, `reports/RECLAIM_V3_3_READINESS_AUDIT.md`) hardens:
+1. **Point-free reference reconstruction & frozen 1-to-1 point association** (`evaluation/reference_v3.py`): deduplicates revised/deleted `add_independent_ref` records, preserves pre/post-overlay phases, and freezes deterministic Hungarian association at `3.375 m` (`22.5 px` COWC 15 cm, `13.5 px` EAGLE 25 cm) or OBB polygon containment (`+2.0 px`).
+2. **Full 11-metric timing & workflow telemetry** (`evaluation/timing_v3.py`, `gui/static/v3.js`, `agent/core_v3.py`): resets per-object timers after every save (including `add_independent_ref`), separates human active time from blocking wait, background prefetch, SAM cold-start/warm-cache/uncached compute, system overhead, and 30 s inactivity/inter-session breaks, with version-aware replay for legacy pilot `P0`.
+3. **Cumulative multi-round feedback learning**: operational `AgentV3.policy_update()` and offline `eval_human_rounds.load_dev()` share `collect_cumulative_dev_records()`.
+4. **Paired source-mosaic cluster bootstrap (2,000 resamples)** for H1–H6, explicit `status: "unreached"` budget markers, fail-closed log integrity (`evaluation/log_integrity.py`), 33-run detector manifest (`export_detector_lists.py`), and resolution-study scaffolding (`resolution_study.py`).

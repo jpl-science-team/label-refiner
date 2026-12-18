@@ -20,7 +20,7 @@
   city), unknown / conflicting assignments fail closed, there is no staged-manifest override, and quarantined records
   are preserved but never replayed or trained on.
 """
-import hashlib, json, math, os, pickle, threading, time
+import glob, hashlib, json, math, os, pickle, threading, time, uuid
 from pathlib import Path
 import cv2
 import numpy as np
@@ -89,9 +89,112 @@ class BlindedViolation(PermissionError):
     pass
 
 
+SCHEMA_VERSION = "v3.3"
+
 def brightness_bin(img):
     g = float(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).mean())
     return ("dark(<85)" if g < 85 else ("bright(>170)" if g > 170 else "normal(85-170)")), round(g, 1)
+
+
+def image_condition_descriptors(img):
+    """Compute imaging-condition stratifications: grayscale/color, brightness, contrast."""
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+    mean_g = float(gray.mean())
+    std_g = float(gray.std())
+    b_bin = "dark(<85)" if mean_g < 85 else ("bright(>170)" if mean_g > 170 else "normal(85-170)")
+    c_bin = "low(<30)" if std_g < 30 else ("high(>60)" if std_g > 60 else "normal(30-60)")
+    if img.ndim == 3 and img.shape[2] >= 3:
+        diff = np.abs(img[:, :, 0].astype(np.int16) - img[:, :, 1].astype(np.int16)).mean() +                np.abs(img[:, :, 1].astype(np.int16) - img[:, :, 2].astype(np.int16)).mean()
+        color_mode = "grayscale" if diff < 2.0 else "color"
+    else:
+        color_mode = "grayscale"
+    return {
+        "color_mode": color_mode,
+        "brightness_bin": b_bin,
+        "mean_gray": round(mean_g, 2),
+        "contrast_bin": c_bin,
+        "std_gray": round(std_g, 2),
+    }
+
+
+def classify_supervision_provenance(decision):
+    """Distinguish independent human geometric corrections from approved candidates and retained originals.
+    Never describes approvals as independent geometric ground truth."""
+    if decision == "manual_correction":
+        return "independent_human_geometric_correction"
+    if decision == "approve_candidate":
+        return "approved_candidate_geometry"
+    if decision == "keep_original":
+        return "retained_original_geometry"
+    return "non_ranking"
+
+
+def collect_cumulative_dev_records(logdir, *, validate_integrity=True):
+    """Shared cumulative feedback loader used by BOTH operational AgentV3.policy_update() and offline eval_human_rounds.load_dev().
+
+    Scans ALL authorized logs/v3/cowc_feedback_pool/*.jsonl files, verifies hash-chain & canonical partition
+    integrity, skips quarantined/pilot/reference/iaa_repeat/conventional_inspection/binary_verification records,
+    retains ONLY the latest valid supervision state per (tile_id, obj), and preserves ALL historical interaction
+    costs across revisions and rounds.
+    """
+    from evaluation.log_integrity import validate_log_file
+    canon = PART.load_canonical()
+    log_paths = sorted(glob.glob(str(Path(logdir) / "cowc_feedback_pool" / "*.jsonl")))
+    all_recs = []
+    source_files = []
+    for p in log_paths:
+        if validate_integrity:
+            try:
+                recs, _ = validate_log_file(p, expected_bucket="cowc_feedback_pool", allow_legacy_replay=True)
+            except PART.PartitionViolation as e:
+                raise PolicyLeakError(str(e)) from e
+        else:
+            recs = [json.loads(l) for l in Path(p).read_text(encoding="utf-8").splitlines() if l.strip()]
+        if recs:
+            source_files.append(str(p))
+        for r in recs:
+            r_copy = dict(r)
+            r_copy["_source_log"] = str(p)
+            all_recs.append(r_copy)
+
+    # Sort deterministically across rounds by (ts, _source_log, seq) so later rounds cleanly supersede earlier rounds
+    all_recs.sort(key=lambda r: (r.get("ts", ""), r.get("_source_log", ""), int(r.get("seq", 0))))
+
+    latest_by_obj = {}
+    cost_by_obj = {}
+    for r in all_recs:
+        if canon.is_quarantined(r):
+            continue
+        if r.get("kind") != "object":
+            continue
+        if r.get("protocol_arm", "standard") in ("conventional_inspection", "binary_verification"):
+            continue
+        key = (r["tile_id"], r["obj"])
+        t = r.get("timing") or {}
+        act = float(t.get("human_active_ms", t.get("active_ms", 0.0)))
+        cost_by_obj[key] = cost_by_obj.get(key, 0.0) + max(0.0, act)
+        latest_by_obj[key] = r
+
+    dev = []
+    for key, r in sorted(latest_by_obj.items(), key=lambda kv: (kv[1].get("ts", ""), kv[1].get("_source_log", ""), int(kv[1].get("seq", 0)))):
+        if r.get("decision") in SUP.RANKING_DECISIONS:
+            assert_trainable(r)
+            rec_out = dict(r)
+            rec_out["supervision_provenance"] = classify_supervision_provenance(r["decision"])
+            rec_out["cumulative_obj_active_ms"] = cost_by_obj.get(key, 0.0)
+            dev.append(rec_out)
+
+    meta = {
+        "source_log_files": source_files,
+        "n_trainable_objects": len(dev),
+        "cumulative_interaction_cost_ms": sum(cost_by_obj.values()),
+        "supervision_counts": {
+            "manual_correction": sum(1 for r in dev if r["decision"] == "manual_correction"),
+            "approve_candidate": sum(1 for r in dev if r["decision"] == "approve_candidate"),
+            "keep_original": sum(1 for r in dev if r["decision"] == "keep_original"),
+        },
+    }
+    return dev, meta
 
 
 def _canonical_reason(rec):
@@ -231,6 +334,11 @@ class AgentV3:
             t.setdefault("bucket", bucket)
         self._imgs, self._grads, self._sam, self._adapters = {}, {}, None, {}
         self.cands, self.fcache = {}, {}
+        self.session_id = uuid.uuid4().hex[:12]
+        self._sam_load_ms = 0.0
+        self._sam_loaded_once = False
+        self._bg_compute_ms = 0.0
+        self._cand_compute_meta = {}
         # feature / candidate cache segregated per bucket (= per partition); blinded sessions never create or write cache files
         self.cache_dir = self.workdir / "gui/session/v3_cache" / bucket
         if not self.blinded and not self.conventional:
@@ -318,7 +426,10 @@ class AgentV3:
         if ds not in self._adapters:
             from agent.tools.segmentation import SamBackend, LabelRefinerAdapter
             if self._sam is None:
+                t_sam0 = time.perf_counter()
                 self._sam = SamBackend(color="rgb")
+                self._sam_load_ms = round((time.perf_counter() - t_sam0) * 1000.0, 2)
+                self._sam_loaded_once = True
             s = DS[ds]
             self._adapters[ds] = LabelRefinerAdapter(self._sam, s["lr_car"], s["box_half"], s["cop"])
         return self._adapters[ds]
@@ -473,16 +584,25 @@ class AgentV3:
                     return self.cands[key]
             return self._candidates_compute(tid, i, key)
 
-    def _candidates_compute(self, tid, i, key):
+    def _candidates_compute(self, tid, i, key, is_background=False):
         # caller holds compute_lock; self.lock is NOT held here so GUI reads stay responsive
-        t0 = time.time()
+        t0_wall = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        t0 = time.perf_counter()
+        sam_was_loaded = self._sam_loaded_once
         raw_key = self.oid(tid, i)
         pk = self.cache_dir / (hashlib.sha1(f"{raw_key}|{self.tiles[tid]['objects'][i]['original_obb']}|{self.use_sam}".encode()).hexdigest() + ".pkl")
         if pk.exists():
+            cache_status = "warm_cache"
             out, x, susp = pickle.loads(pk.read_bytes())
         else:
             out, x, susp = self._object_features(tid, i, ACTION_LIST)
             pk.write_bytes(pickle.dumps((out, x, susp)))
+            if not self.use_sam:
+                cache_status = "disabled"
+            elif not sam_was_loaded and self._sam_loaded_once:
+                cache_status = "cold_start"
+            else:
+                cache_status = "uncached"
         diag = {a: out[a]["diag"] for a in ACTION_LIST}
         F = features_v3(diag, x, ACTION_LIST)
         s_nn = self.neural.scores(F)
@@ -496,8 +616,18 @@ class AgentV3:
                "scores_stateless": [float(s_st[a]) for a in ACTION_LIST], "rank_neural": order,
                "proposed_action": ACTION_LIST[order[0]], "logistic_top_action": ACTION_LIST[int(np.argmax(p_lg))],
                "f_logistic": float(1.0 - p_lg[ACTION_LIST.index("keep_original")]), "p_best_logistic": float(p_lg.max()),
-               "policy": self.policy_info(), "compute_s": round(time.time() - t0, 2), "auto_accept": False}
+               "policy": self.policy_info(), "compute_s": round(time.perf_counter() - t0, 3), "auto_accept": False,
+               "compute_timing": {
+                   "compute_start_ts": t0_wall,
+                   "compute_end_ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                   "candidate_compute_ms": round((time.perf_counter() - t0) * 1000.0, 2),
+                   "blocking_compute_ms": 0.0 if is_background else round((time.perf_counter() - t0) * 1000.0, 2),
+                   "background_compute_ms": round((time.perf_counter() - t0) * 1000.0, 2) if is_background else 0.0,
+                   "sam_load_ms": float(self._sam_load_ms),
+                   "cache_status": cache_status,
+               }}
         self.cands[key] = res
+        self._cand_compute_meta[self.oid(tid, i)] = res["compute_timing"]
         self.fcache[self.oid(tid, i)] = (res["f_logistic"], res["p_best_logistic"])
         return res
 
@@ -517,11 +647,13 @@ class AgentV3:
             return self._f_estimate_compute(tid, i, k)
 
     def _f_estimate_compute(self, tid, i, k):
+        t0 = time.perf_counter()
         pk = self.cache_dir / (hashlib.sha1(f"f|{k}|{self.tiles[tid]['objects'][i]['original_obb']}|{self.use_sam}".encode()).hexdigest() + ".pkl")
         if pk.exists():
             out, x = pickle.loads(pk.read_bytes())
         else:
             out, x, _ = self._object_features(tid, i, ["keep_original"]); pk.write_bytes(pickle.dumps((out, x)))
+        self._bg_compute_ms += (time.perf_counter() - t0) * 1000.0
         d = out["keep_original"]["diag"]
         Dm = np.zeros((len(ACTION_LIST), len(DIAG_NAMES))); ko = ACTION_LIST.index("keep_original")
         Dm[ko] = [d[n] for n in DIAG_NAMES]
@@ -619,13 +751,35 @@ class AgentV3:
     def _base_rec(self, tid, kind, decision, timing):
         t = self.tiles[tid]
         pol = {"blinded": True} if self.blinded else ({"conventional_inspection": True} if self.conventional else self.policy_info())
-        return {"kind": kind, "decision": decision, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tile_id": tid, "tile_name": t["name"],
+        raw_t = dict(timing or {})
+        clean_t = {}
+        for k, v in raw_t.items():
+            if isinstance(v, (int, float)):
+                clean_t[k] = float(v)
+            elif isinstance(v, str):
+                clean_t[k] = v
+        # Ensure v3.3 normalized human timing fields always exist without double-counting
+        td = float(clean_t.get("human_decision_ms", clean_t.get("t_decide_ms", clean_t.get("active_ms", 0.0))))
+        te = float(clean_t.get("human_editing_ms", clean_t.get("t_edit_ms", 0.0)))
+        ta = td + te
+        clean_t.setdefault("human_decision_ms", td)
+        clean_t.setdefault("human_editing_ms", te)
+        clean_t.setdefault("human_active_ms", ta)
+        clean_t.setdefault("t_decide_ms", td)
+        clean_t.setdefault("t_edit_ms", te)
+        clean_t.setdefault("active_ms", ta)
+        clean_t.setdefault("blocking_wait_ms", 0.0)
+        clean_t.setdefault("system_overhead_ms", 0.0)
+        clean_t.setdefault("idle_break_ms", 0.0)
+        clean_t["timing_schema"] = SCHEMA_VERSION
+        return {"schema_version": SCHEMA_VERSION, "session_id": self.session_id,
+                "kind": kind, "decision": decision, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tile_id": tid, "tile_name": t["name"],
                 "bucket": self.bucket, "session_mode": self.session_mode, "protocol_arm": self.protocol_arm,
                 "arm_half": self.arm_half, "session_order_index": self.session_order_index,
                 "frozen_policy_sha256": self.frozen_policy_sha256,
                 "round_id": self.round_id, "pass_id": self.pass_id,
                 "annotator": self.annotator, "partition": t["partition"], "city": t["city"], "source_image": t["source_image"],
-                "imaging_condition": self.condition(tid), "timing": {k: float(v) for k, v in (timing or {}).items()},
+                "imaging_condition": self.condition(tid), "timing": clean_t,
                 "policy": pol,
                 "canonical_sha256": self.canon.sha256, "canonical_version": self.canon.version, "data_source": self.data_source}
 
@@ -702,6 +856,11 @@ class AgentV3:
                 else:
                     rec["final_obb"] = None
                 rec["supervision_type"] = "partial_binary_only" if self.protocol_arm == "binary_verification" else "complete_correction"
+                rec["supervision_provenance"] = classify_supervision_provenance(decision)
+                ct = dict(c.get("compute_timing") or self._cand_compute_meta.get(self.oid(tid, i)) or {})
+                ct["background_compute_ms"] = round(float(self._bg_compute_ms), 2)
+                self._bg_compute_ms = 0.0
+                rec["compute_timing"] = ct
                 rec["trainable"] = is_trainable(rec)
             rec = self.log.append(rec)
             self.status[(tid, i)] = rec
@@ -725,6 +884,17 @@ class AgentV3:
             rec = self.log.append(rec)
             return {"seq": rec["seq"], "decision": rec["decision"], "overlay_visible": vis,
                     "n_boxes_before_overlay": n_boxes, "tile": self.tile_view(tid)}
+
+    def log_session_event(self, tid, decision, timing=None, note=""):
+        """Log explicit session lifecycle events (e.g. session_paused, session_resumed)."""
+        if decision not in ("session_paused", "session_resumed"):
+            raise ValueError(f"unsupported session event: {decision}")
+        with self.lock:
+            tid = tid if tid in self.tiles else next(iter(self.tiles))
+            rec = self._base_rec(tid, "event", decision, timing)
+            rec["note"] = note
+            rec = self.log.append(rec)
+            return {"seq": rec["seq"], "decision": decision}
 
     def add_independent_ref(self, tid, obb, timing=None, note=""):
         """Add an independent reference OBB in blinded mode without anchoring its center to any original COWC dot."""
@@ -828,17 +998,11 @@ class AgentV3:
         if self.blinded or self.bucket != "cowc_feedback_pool" or not self.canon.bucket(self.bucket)["policy_training"]:
             raise PolicyLeakError(f"policy updates are only allowed from cowc_feedback_pool dev_feedback sessions (this: {self.bucket}/{self.session_mode})")
         with self.lock:
-            recs = [r for r in self.log.records if r["kind"] == "object" and r.get("decision") in SUP.RANKING_DECISIONS]
-            latest = {}
-            for r in recs:
-                latest[(r["tile_id"], r["obj"])] = r
-            recs = list(latest.values())
-            for r in recs:
-                assert_trainable(r)
-            return fit_and_save_policy(recs, self.policy_dir, note, self.neural.version, self)
+            recs, agg_meta = collect_cumulative_dev_records(self.workdir / "logs/v3", validate_integrity=True)
+            return fit_and_save_policy(recs, self.policy_dir, note, self.neural.version, self, agg_meta=agg_meta)
 
 
-def fit_and_save_policy(recs, policy_dir, note="", parent="v3_init", agent=None):
+def fit_and_save_policy(recs, policy_dir, note="", parent="v3_init", agent=None, agg_meta=None):
     """Frozen update rule: refit NeuralRankerV3 + feature-matched logistic from scratch on the EAGLE v3_init set
     plus every trainable COWC full-vector record (same hyper-parameters, seed 0)."""
     for r in recs:
@@ -864,8 +1028,28 @@ def fit_and_save_policy(recs, policy_dir, note="", parent="v3_init", agent=None)
     nr = NeuralRankerV3(seed=0, version=ver).fit(np.array(Fs, np.float32), np.array(Ys, np.float32))
     lg = FeatureMatchedLogistic(ACTION_LIST, version=ver + "_logistic").fit(Ds, Xs, full_vectors=Ys)
     h1 = nr.save(policy_dir / f"{ver}_neural.pt"); h2 = lg.save(policy_dir / f"{ver}_logistic.json")
-    meta = {"version": ver, "parent": parent, "n_cowc_records": len(recs), "n_eagle_init": int(len(z["F"])), "note": note,
-            "sha256": {"neural": h1, "logistic": h2}, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "seqs": [r["seq"] for r in recs]}
+    sample_ids = sorted(f"{r['tile_id']}#{r['obj']}@{r['round_id']}:{r['seq']}" for r in recs)
+    sup_counts = {
+        "manual_correction": sum(1 for r in recs if r["decision"] == "manual_correction"),
+        "approve_candidate": sum(1 for r in recs if r["decision"] == "approve_candidate"),
+        "keep_original": sum(1 for r in recs if r["decision"] == "keep_original"),
+    }
+    meta = {
+        "version": ver,
+        "parent": parent,
+        "n_cowc_records": len(recs),
+        "n_eagle_init": int(len(z["F"])),
+        "training_sample_ids": sample_ids,
+        "supervision_counts": sup_counts,
+        "supervision_note": "manual_correction = independent human geometric correction; approve_candidate = approved candidate geometry (NOT independent GT); keep_original = retained original geometry",
+        "source_log_files": (agg_meta or {}).get("source_log_files", []),
+        "cumulative_interaction_cost_ms": (agg_meta or {}).get("cumulative_interaction_cost_ms", 0.0),
+        "training_config": {"seed": 0, "neural_class": "NeuralRankerV3", "logistic_class": "FeatureMatchedLogistic", "auto_accept": False},
+        "note": note,
+        "sha256": {"neural": h1, "logistic": h2, "eagle_init_training_set": PART.sha256_file(zp)},
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "seqs": [r["seq"] for r in recs],
+    }
     (policy_dir / f"{ver}_meta.json").write_text(json.dumps(meta, indent=1))
     (policy_dir / "ACTIVE.json").write_text(json.dumps({"neural": f"{ver}_neural.pt", "logistic": f"{ver}_logistic.json", "version": ver}))
     if agent is not None:

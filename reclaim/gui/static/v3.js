@@ -28,12 +28,41 @@ async function apiInner(path, opt) {
 let S = null, tiles = [], T = null, img = null, sel = null, C = null, shownIdx = null, edit = null, editKind = null, zoom = 1;
 let showRefPoints = false;
 let openSeq = 0; let candSeq = 0;   // candidate request counter; a stale candidate response never overwrites a newer selection   // increments per openTile call; stale responses from an earlier click are ignored
+// v3.3 timing telemetry: gaps >= 30,000 ms are classified as idle_break_ms and excluded from productive workflow.
+// Per-object timers reset after EVERY saved annotation (including point-free add_independent_ref & add_missing).
+const IDLE_THRESHOLD_MS = 30000;
 let active = 0, last = Date.now(), tSel = 0, tEditStart = null;
-["mousemove", "keydown", "wheel", "pointerdown", "input"].forEach(e => addEventListener(e, () => { const n = Date.now(); if (n - last < 30000) active += n - last; last = n; }, {passive: true}));
+let objWallStart = Date.now(), objIdleBreakMs = 0, objBlockingWaitMs = 0, objSystemOverheadMs = 0;
+["mousemove", "keydown", "wheel", "pointerdown", "input"].forEach(e => addEventListener(e, () => {
+  const n = Date.now(), dt = n - last;
+  if (dt < IDLE_THRESHOLD_MS) active += dt; else objIdleBreakMs += dt;
+  last = n;
+}, {passive: true}));
 const msg = (t, bad) => { $("msg").textContent = t; $("msg").style.color = bad ? "#fca5a5" : "#9ca3af"; };
 const setTileLoading = (on, text) => { const el = $("tileLoading"); if (!el) return; if (text) $("tileLoadingText").textContent = text; el.classList.toggle("hidden", !on); };
 const setCandStatus = (text) => { const el = $("candStatus"); if (!el) return; $("candStatusText").textContent = text || ""; el.classList.toggle("hidden", !text); };
-function timing() { const tot = active - tSel; const td = tEditStart === null ? tot : tEditStart - tSel; return {active_ms: tot, t_decide_ms: td, t_edit_ms: tot - td}; }
+function resetObjTiming() {
+  tSel = active; tEditStart = null; objWallStart = Date.now();
+  objIdleBreakMs = 0; objBlockingWaitMs = 0; objSystemOverheadMs = 0;
+}
+function timing() {
+  const tot = Math.max(0, active - tSel);
+  const td = tEditStart === null ? tot : Math.max(0, tEditStart - tSel);
+  const te = Math.max(0, tot - td);
+  return {
+    timing_schema: "v3.3",
+    human_decision_ms: td,
+    human_editing_ms: te,
+    human_active_ms: td + te,
+    t_decide_ms: td,
+    t_edit_ms: te,
+    active_ms: td + te,
+    blocking_wait_ms: Math.round(objBlockingWaitMs),
+    system_overhead_ms: Math.round(objSystemOverheadMs),
+    idle_break_ms: Math.round(objIdleBreakMs),
+    wall_elapsed_ms: Math.max(0, Date.now() - objWallStart),
+  };
+}
 function corners(o) { const [cx, cy, L, W, t] = o, c = Math.cos(t), s = Math.sin(t), ux = c * L / 2, uy = s * L / 2, vx = -s * W / 2, vy = c * W / 2;
   return [[cx + ux + vx, cy + uy + vy], [cx - ux + vx, cy - uy + vy], [cx - ux - vx, cy - uy - vy], [cx + ux - vx, cy + uy - vy]]; }
 function k() { return $("cv").width / Math.max(img ? img.width : 512, img ? img.height : 512) * zoom; }
@@ -84,6 +113,7 @@ async function openTile(tid) {
   catch (e) { if (seq === openSeq) { setTileLoading(false); msg("Could not open tile: " + (e && e.message ? e.message : e) + " - click the tile in the list to retry", true); } }
 }
 async function openTileInner(tid, seq) {
+  const tLoad0 = performance.now();
   const tv = await api("/api/v3/tile?tile=" + encodeURIComponent(tid));
   if (seq !== openSeq) return;
   T = tv;
@@ -104,10 +134,10 @@ async function openTileInner(tid, seq) {
   $("tileName").textContent = T.name; $("tileProg").textContent = T.decided + "/" + T.n + (T.complete ? " ✓" : "");
   $("tileCond").textContent = T.imaging_condition;
   sel = T.blinded ? null : (T.work_order[0] !== undefined ? T.work_order[0] : (T.objects[0] ? T.objects[0].obj : null));
-  await loadQueue(); if (seq !== openSeq) return; setTileLoading(false); if (sel !== null) await select(sel); else { $("vTitle").textContent = T.blinded ? "(point-free)" : ""; $("vStatus").textContent = ""; $("vInfo").textContent = T.blinded ? "Point-free independent reference view. Press R to draw an independent box anywhere on the tile, or toggle COWC points after boxing to audit completeness." : ""; render(); }
+  await loadQueue(); if (seq !== openSeq) return; setTileLoading(false); resetObjTiming(); objSystemOverheadMs += Math.max(0, performance.now() - tLoad0); if (sel !== null) await select(sel); else { $("vTitle").textContent = T.blinded ? "(point-free)" : ""; $("vStatus").textContent = ""; $("vInfo").textContent = T.blinded ? "Point-free independent reference view. Press R to draw an independent box anywhere on the tile, or toggle COWC points after boxing to audit completeness." : ""; render(); }
 }
 async function select(i) {
-  sel = i; edit = null; editKind = null; $("editBox").classList.add("hidden"); tSel = active; tEditStart = null; C = null; shownIdx = null;
+  sel = i; edit = null; editKind = null; $("editBox").classList.add("hidden"); resetObjTiming(); C = null; shownIdx = null;
   const o = T.objects.find(x => x.obj === i); if (!o) return;
   $("vTitle").textContent = "#" + i + " (" + o.point_source + ")"; $("vStatus").textContent = o.decision || "undecided";
   $("vInfo").textContent = T.blinded ? ("phase: " + (o.annotation_phase || (showRefPoints ? "post_overlay_audit" : "pre_overlay_independent")))
@@ -135,7 +165,10 @@ async function decide(d) {
   const body = {tile: T.tile_id, obj: sel, decision: d, timing: timing()};
   if (d === "approve_candidate" && C && shownIdx !== null) body.action = C.actions[shownIdx];
   try {
+    const tPost0 = performance.now();
     const r = await api("/api/v3/decide", body); T = r.tile; $("tileProg").textContent = T.decided + "/" + T.n;
+    resetObjTiming();
+    objSystemOverheadMs += Math.max(0, performance.now() - tPost0);
     msg("Logged " + d + " (seq " + r.seq + ")");
     if (T.work_order.length && !T.blinded) await select(T.work_order[0]); else { render(); await loadQueue(); }
   } catch (e) { msg(e.message, true); }
@@ -166,6 +199,7 @@ async function saveEdit() {
       T = r.tile; msg("Saved " + d + " (seq " + r.seq + ")");
     }
     edit = null; editKind = null; $("editBox").classList.add("hidden"); $("mode").textContent = "";
+    resetObjTiming();
     $("tileProg").textContent = T.decided + "/" + T.n;
     if (!T.blinded && T.work_order.length) await select(T.work_order[0]); else { render(); await loadQueue(); }
   } catch (e) { msg(e.message, true); }
@@ -286,7 +320,7 @@ $("startRef").onclick = () => startEdit(sel !== null && showRefPoints ? "ref" : 
 $("addMissing").onclick = () => startEdit(T && T.blinded ? "indep_ref" : "add");
 document.querySelectorAll("button[data-rot]").forEach(b => b.onclick = () => { if (!edit) return; edit[4] += parseFloat(b.dataset.rot) * Math.PI / 180; showEditVals(); render(); });
 $("saveEdit").onclick = saveEdit; $("cancelEdit").onclick = () => { edit = null; editKind = null; $("editBox").classList.add("hidden"); $("mode").textContent = ""; render(); };
-$("completeTile").onclick = async () => { try { const r = await api("/api/v3/complete_tile", {tile: T.tile_id, timing: timing(), allow_point_free: Boolean(T && T.blinded)}); T = r.tile; msg("Tile complete ✓"); await loadQueue(); } catch (e) { msg(e.message, true); } };
+$("completeTile").onclick = async () => { try { const r = await api("/api/v3/complete_tile", {tile: T.tile_id, timing: timing(), allow_point_free: Boolean(T && T.blinded)}); T = r.tile; resetObjTiming(); msg("Tile complete ✓"); await loadQueue(); } catch (e) { msg(e.message, true); } };
 function nextUnfinishedTile() {
   if (!tiles.length) return null;
   const i = T ? tiles.findIndex(t => t.tile_id === T.tile_id) : -1, n = tiles.length;

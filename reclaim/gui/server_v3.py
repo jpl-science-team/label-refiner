@@ -78,6 +78,8 @@ def make_handler_v3(agent, token):
                     return self._send(200, agent.add_independent_ref(d["tile"], d["obb"], d.get("timing"), d.get("note", "")))
                 if u.path == "/api/v3/overlay_event":
                     return self._send(200, agent.log_overlay_event(d["tile"], bool(d["visible"]), d.get("timing")))
+                if u.path == "/api/v3/session_event":
+                    return self._send(200, agent.log_session_event(d.get("tile"), d["decision"], d.get("timing"), d.get("note", "")))
                 if u.path == "/api/v3/complete_tile":
                     return self._send(200, agent.complete_tile(d["tile"], d.get("timing"), allow_point_free=bool(d.get("allow_point_free", False))))
                 if u.path == "/api/v3/policy/update":

@@ -232,3 +232,71 @@ def point_level_completeness_metrics(pred_obbs, cowc_dots, gate_px=22.5):
         "duplicate_rate": dup / len(preds),
         "gate_px": float(gate_px),
     }
+
+
+def filter_raw_vs_lr_objects(objects):
+    """Return actual unmodified VS Label Refiner outputs (including unmatched original predictions)
+    while strictly excluding reconstructed placeholders (lr_dropped_placeholder / fallback)."""
+    out = []
+    for o in objects:
+        bs = (o or {}).get("baseline_source") or ""
+        if bs in ("lr_dropped_placeholder", "fallback"):
+            continue
+        if o.get("original_obb") is not None:
+            out.append(o)
+    return out
+
+
+def detailed_geometry_summary(pred_obbs, ref_obbs, gsd_m=0.15):
+    """Detailed matched-object geometric quality metrics using exact Shapely polygon rotated IoU
+    and 180-degree symmetric orientation error (never conceals missing predictions — use alongside complete_image_metrics)."""
+    from evaluation.metrics import object_errors
+    if not pred_obbs or not ref_obbs:
+        return {
+            "n_matched_objects": 0,
+            "mean_iou": None, "median_iou": None,
+            "frac_iou_ge_0.50": None, "frac_iou_ge_0.70": None,
+            "center_err_px": None, "center_err_m": None,
+            "length_err_px": None, "length_err_m": None,
+            "width_err_px": None, "width_err_m": None,
+            "orientation_err_deg": None,
+        }
+    errs = [object_errors(p, r, gsd_m=gsd_m) for p, r in zip(pred_obbs, ref_obbs)]
+    ious = np.array([e["iou"] for e in errs], dtype=np.float64)
+    c_px = np.array([abs(e["center_px"]) for e in errs], dtype=np.float64)
+    l_px = np.array([abs(e["dL_px"]) for e in errs], dtype=np.float64)
+    w_px = np.array([abs(e["dW_px"]) for e in errs], dtype=np.float64)
+    o_deg = np.array([abs(e["orient_deg"]) for e in errs], dtype=np.float64)
+    return {
+        "n_matched_objects": int(len(errs)),
+        "mean_iou": float(ious.mean()),
+        "median_iou": float(np.median(ious)),
+        "frac_iou_ge_0.50": float((ious >= 0.50).mean()),
+        "frac_iou_ge_0.70": float((ious >= 0.70).mean()),
+        "center_err_px": float(c_px.mean()),
+        "center_err_m": float(c_px.mean() * gsd_m) if gsd_m else None,
+        "length_err_px": float(l_px.mean()),
+        "length_err_m": float(l_px.mean() * gsd_m) if gsd_m else None,
+        "width_err_px": float(w_px.mean()),
+        "width_err_m": float(w_px.mean() * gsd_m) if gsd_m else None,
+        "orientation_err_deg": float(o_deg.mean()),
+    }
+
+
+def previously_discarded_recovery(baseline_tile_metrics, method_tile_metrics):
+    """Count and percentage of previously discarded/failed tiles (where baseline failed complete-tile recovery)
+    that are recovered by the candidate method."""
+    common = sorted(set(baseline_tile_metrics) & set(method_tile_metrics))
+    discarded = [t for t in common if not baseline_tile_metrics[t].get("complete_tile_recovery")]
+    recovered = [t for t in discarded if method_tile_metrics[t].get("complete_tile_recovery")]
+    recovered_strict = [t for t in discarded if method_tile_metrics[t].get("complete_tile_recovery_strict")]
+    n_disc = len(discarded)
+    return {
+        "n_total_tiles": len(common),
+        "n_previously_discarded": n_disc,
+        "n_recovered_at_0.50": len(recovered),
+        "pct_recovered_at_0.50": (100.0 * len(recovered) / n_disc) if n_disc else None,
+        "n_recovered_at_0.70": len(recovered_strict),
+        "pct_recovered_at_0.70": (100.0 * len(recovered_strict) / n_disc) if n_disc else None,
+        "recovered_tile_ids": recovered,
+    }
