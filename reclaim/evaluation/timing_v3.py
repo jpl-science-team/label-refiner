@@ -69,10 +69,18 @@ def extract_record_timing(rec):
         }
 
     cand_ms = float(ct.get("candidate_compute_ms", t.get("candidate_compute_ms", 0.0)))
-    block_ms = float(t.get("blocking_wait_ms", ct.get("blocking_compute_ms", 0.0)))
+    client_block_ms = max(0.0, float(t.get("blocking_wait_ms", 0.0)))
+    server_block_ms = max(0.0, float(ct.get("blocking_compute_ms", 0.0)))
+    # Never let a zero-valued client blocking_wait_ms override positive measured server blocking_compute_ms;
+    # take max() rather than sum() so client wrapper and server compute are never double-counted.
+    block_ms = max(client_block_ms, server_block_ms)
     bg_ms = float(ct.get("background_compute_ms", t.get("background_compute_ms", 0.0)))
     sam_ms = float(ct.get("sam_load_ms", t.get("sam_load_ms", 0.0)))
-    sys_ms = float(t.get("system_overhead_ms", 0.0)) + float(ct.get("server_save_ms", 0.0))
+    client_sys_ms = max(0.0, float(t.get("system_overhead_ms", 0.0)))
+    server_save_ms = max(0.0, float(ct.get("server_save_ms", 0.0)))
+    # When the browser client measures full POST/load round-trips (client_measured_post_overhead=True),
+    # do not double-count server_save_ms on top of client_sys_ms.
+    sys_ms = client_sys_ms if t.get("client_measured_post_overhead") else max(client_sys_ms, server_save_ms)
     idle_ms = float(t.get("idle_break_ms", 0.0))
     return {
         "schema": SCHEMA_V3_3,

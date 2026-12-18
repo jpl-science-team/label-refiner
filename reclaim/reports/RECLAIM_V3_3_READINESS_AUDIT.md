@@ -203,3 +203,17 @@ A:\miniforge3\envs\reclaim\python.exe experiments\v3\eval_human_rounds.py --out 
 | **(c) Standard Feedback** | **READY** | Auto-excludes the 18 arm tiles (77 non-overlapping tiles), records full v3.3 human + workflow timing, and `policy_update()` cumulatively aggregates all authorized feedback rounds identically to offline evaluation. |
 | **(d) Offline Evaluation** | **READY** | Fail-closed integrity checks, point-free reference association, matched-object + complete-image metrics, all 6 ablations (A–F), explicit `unreached` budgets, and 2,000-resample paired source-mosaic cluster bootstrap (H1–H6) are verified end-to-end (awaiting real formal logs). |
 | **(e) Detector Training** | **NOT READY (blocked on authorization & human data)** | 33-run partition-safe manifest and resolution-study scaffolding are implemented and verified, but training remains strictly **NOT AUTHORIZED** until formal human annotation, H1–H6 evaluation, and EAGLE dev_calibration/dev_validation authorization complete. |
+
+
+---
+
+## v3.3.1 Timing Audit Follow-Up (Post-`a2b786a0` Independent Audit `[t666u]`)
+
+Three timing defects identified in the independent audit of `a2b786a0` were fixed and validated in real headless Google Chrome (`tests/test_v3_3_browser_timing.py`):
+
+1. **Root causes fixed:**
+   - `gui/static/v3.js`: Replaced ad-hoc accumulators and `resetObjTiming()` (which never incremented `objBlockingWaitMs` and wiped `objSystemOverheadMs` on `select()`, point-free saves, and tile navigation) with a monotonic `performance.now()` **4-state mutually exclusive, non-overlapping interval state machine** (`human_active` = `human_decision_ms` + `human_editing_ms`, `blocking_wait_ms`, `system_overhead_ms`, `idle_break_ms`). Pending overhead and blocking-wait intervals are never erased by `select()`, `openTile()`, or consecutive point-free `add_independent_ref` saves; they are consumed only on confirmed save POSTs (with POST round-trip overhead accruing into pending `system_overhead_ms` for the next event or `timing_flush`).
+   - `evaluation/timing_v3.py`: Fixed precedence so a zero-valued client `blocking_wait_ms` never overrides a positive measured server `blocking_compute_ms` (`max(client_block_ms, server_block_ms)`, zero double-counting); prevented double-counting `server_save_ms` when `client_measured_post_overhead=True`; kept `background_compute_ms` strictly separate from `blocking_wait_ms` and `total_workflow_ms`.
+2. **Real headless Chrome delay-injection reconciliation (injected 250 ms image load, 500 ms candidate compute, 350 ms save POST, 400 ms background compute):**
+   - **Dev feedback (`cowc_feedback_pool`):** external wall `7,809.7 ms` vs logged `total_workflow_ms = 7,763.1 ms` (**0.60% diff**) = `human_active 754.4 ms` (`decision 502.4 ms` + `editing 252.0 ms`) + `blocking_wait 3,132.6 ms` + `system_overhead 3,876.1 ms` + `idle 0.0 ms`; separate `background_compute_ms = 400.0 ms`.
+   - **Blinded point-free reference (`cowc_reference_utah`):** external wall `3,253.6 ms` vs logged `total_workflow_ms = 3,228.6 ms` (**0.77% diff**) = `human_active 914.8 ms` (`decision 458.0 ms` + `editing 456.8 ms`) + `blocking_wait 0.0 ms` + `system_overhead 2,313.8 ms` + `idle 0.0 ms`.

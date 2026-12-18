@@ -144,9 +144,11 @@ def test_1_point_free_reference_reconstruction_association_and_zero_leakage(tmp_
 def test_2_timing_telemetry_all_11_metrics_revisions_breaks_resumption_and_legacy():
     """Verify v3.3 timing: consecutive resets, SAM cold/warm/uncached, blocking vs background compute,
     revision time preserved, save overhead, idle pauses, session resumption, and version-aware legacy replay."""
-    # Verify v3.js resets per-object timing on saveEdit / decide / completeTile / openTile / select
+    # Verify v3.js uses non-overlapping interval state machine (postWithTiming + _enterBlockingWait + _enterOverhead)
     js_text = (ROOT / "gui/static/v3.js").read_text(encoding="utf-8")
-    assert js_text.count("resetObjTiming()") >= 5
+    assert js_text.count("postWithTiming(") >= 5
+    assert "_enterBlockingWait()" in js_text and "_leaveBlockingWait()" in js_text
+    assert "_enterOverhead()" in js_text and "_leaveOverhead()" in js_text
 
     recs = [
         {

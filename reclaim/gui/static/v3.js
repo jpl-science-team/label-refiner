@@ -28,41 +28,133 @@ async function apiInner(path, opt) {
 let S = null, tiles = [], T = null, img = null, sel = null, C = null, shownIdx = null, edit = null, editKind = null, zoom = 1;
 let showRefPoints = false;
 let openSeq = 0; let candSeq = 0;   // candidate request counter; a stale candidate response never overwrites a newer selection   // increments per openTile call; stale responses from an earlier click are ignored
-// v3.3 timing telemetry: gaps >= 30,000 ms are classified as idle_break_ms and excluded from productive workflow.
-// Per-object timers reset after EVERY saved annotation (including point-free add_independent_ref & add_missing).
+// v3.3.1 non-overlapping interval timing state machine (monotonic performance.now()).
+// Every millisecond of wall-clock time belongs to EXACTLY ONE of 4 mutually exclusive workflow buckets:
+//   1. human_active (split into human_decision_ms vs human_editing_ms, never double-counted)
+//   2. blocking_wait_ms (UI blocked awaiting /api/v3/candidates SAM computation)
+//   3. system_overhead_ms (tile/image fetch & decode, queue refresh, save POST round-trips)
+//   4. idle_break_ms (inactivity >= 30,000 ms or document hidden)
+// Pending overhead/wait intervals are NEVER erased by select(), openTile(), or point-free saves;
+// they are consumed ONLY when serialized into a confirmed save POST (or restored if the POST fails),
+// and post-POST round-trip overhead accrues into pending.system_overhead_ms for the next event or flush.
 const IDLE_THRESHOLD_MS = 30000;
-let active = 0, last = Date.now(), tSel = 0, tEditStart = null;
-let objWallStart = Date.now(), objIdleBreakMs = 0, objBlockingWaitMs = 0, objSystemOverheadMs = 0;
+const _tclk = {
+  state: "system_overhead",
+  stateStart: performance.now(),
+  lastActivity: performance.now(),
+  waitDepth: 0,
+  overheadDepth: 0,
+  pending: { human_decision_ms: 0, human_editing_ms: 0, blocking_wait_ms: 0, system_overhead_ms: 0, idle_break_ms: 0 },
+  segmentWallStart: performance.now(),
+};
+function _desiredState() {
+  if (_tclk.overheadDepth > 0) return "system_overhead";
+  if (_tclk.waitDepth > 0) return "blocking_wait";
+  if (document.hidden) return "idle";
+  return editKind ? "human_editing" : "human_decision";
+}
+function _settleClock(now) {
+  const t = now !== undefined ? now : performance.now();
+  const dt = Math.max(0, t - _tclk.stateStart);
+  if (dt > 0) {
+    if (_tclk.state === "human_decision" || _tclk.state === "human_editing") {
+      if (dt >= IDLE_THRESHOLD_MS) _tclk.pending.idle_break_ms += dt;
+      else _tclk.pending[_tclk.state + "_ms"] += dt;
+    } else if (_tclk.state === "idle") {
+      _tclk.pending.idle_break_ms += dt;
+    } else if (_tclk.state === "blocking_wait") {
+      _tclk.pending.blocking_wait_ms += dt;
+    } else {
+      _tclk.pending.system_overhead_ms += dt;
+    }
+  }
+  _tclk.stateStart = t;
+  return t;
+}
+function _syncState(now) {
+  const t = _settleClock(now);
+  _tclk.state = _desiredState();
+  return t;
+}
+function _enterOverhead() { _settleClock(); _tclk.overheadDepth++; _tclk.state = _desiredState(); }
+function _leaveOverhead() { _settleClock(); _tclk.overheadDepth = Math.max(0, _tclk.overheadDepth - 1); _tclk.state = _desiredState(); }
+function _enterBlockingWait() { _settleClock(); _tclk.waitDepth++; _tclk.state = _desiredState(); }
+function _leaveBlockingWait() { _settleClock(); _tclk.waitDepth = Math.max(0, _tclk.waitDepth - 1); _tclk.state = _desiredState(); }
 ["mousemove", "keydown", "wheel", "pointerdown", "input"].forEach(e => addEventListener(e, () => {
-  const n = Date.now(), dt = n - last;
-  if (dt < IDLE_THRESHOLD_MS) active += dt; else objIdleBreakMs += dt;
-  last = n;
+  const now = performance.now();
+  _settleClock(now);
+  _tclk.lastActivity = now;
+  _tclk.state = _desiredState();
 }, {passive: true}));
+document.addEventListener("visibilitychange", () => { _syncState(); });
 const msg = (t, bad) => { $("msg").textContent = t; $("msg").style.color = bad ? "#fca5a5" : "#9ca3af"; };
 const setTileLoading = (on, text) => { const el = $("tileLoading"); if (!el) return; if (text) $("tileLoadingText").textContent = text; el.classList.toggle("hidden", !on); };
 const setCandStatus = (text) => { const el = $("candStatus"); if (!el) return; $("candStatusText").textContent = text || ""; el.classList.toggle("hidden", !text); };
-function resetObjTiming() {
-  tSel = active; tEditStart = null; objWallStart = Date.now();
-  objIdleBreakMs = 0; objBlockingWaitMs = 0; objSystemOverheadMs = 0;
+function _consumeTiming() {
+  const now = _settleClock();
+  const p = _tclk.pending;
+  const snap = {
+    human_decision_ms: p.human_decision_ms,
+    human_editing_ms: p.human_editing_ms,
+    blocking_wait_ms: p.blocking_wait_ms,
+    system_overhead_ms: p.system_overhead_ms,
+    idle_break_ms: p.idle_break_ms,
+    wall_elapsed_ms: Math.max(0, now - _tclk.segmentWallStart),
+  };
+  p.human_decision_ms = 0; p.human_editing_ms = 0; p.blocking_wait_ms = 0; p.system_overhead_ms = 0; p.idle_break_ms = 0;
+  _tclk.segmentWallStart = now;
+  return snap;
 }
-function timing() {
-  const tot = Math.max(0, active - tSel);
-  const td = tEditStart === null ? tot : Math.max(0, tEditStart - tSel);
-  const te = Math.max(0, tot - td);
+function _restoreTiming(snap) {
+  const p = _tclk.pending;
+  p.human_decision_ms += snap.human_decision_ms;
+  p.human_editing_ms += snap.human_editing_ms;
+  p.blocking_wait_ms += snap.blocking_wait_ms;
+  p.system_overhead_ms += snap.system_overhead_ms;
+  p.idle_break_ms += snap.idle_break_ms;
+}
+function _formatTiming(snap) {
+  const td = Math.round(snap.human_decision_ms * 100) / 100;
+  const te = Math.round(snap.human_editing_ms * 100) / 100;
+  const ta = Math.round((td + te) * 100) / 100;
   return {
     timing_schema: "v3.3",
+    client_measured_post_overhead: true,
     human_decision_ms: td,
     human_editing_ms: te,
-    human_active_ms: td + te,
+    human_active_ms: ta,
     t_decide_ms: td,
     t_edit_ms: te,
-    active_ms: td + te,
-    blocking_wait_ms: Math.round(objBlockingWaitMs),
-    system_overhead_ms: Math.round(objSystemOverheadMs),
-    idle_break_ms: Math.round(objIdleBreakMs),
-    wall_elapsed_ms: Math.max(0, Date.now() - objWallStart),
+    active_ms: ta,
+    blocking_wait_ms: Math.round(snap.blocking_wait_ms * 100) / 100,
+    system_overhead_ms: Math.round(snap.system_overhead_ms * 100) / 100,
+    idle_break_ms: Math.round(snap.idle_break_ms * 100) / 100,
+    wall_elapsed_ms: Math.round(snap.wall_elapsed_ms * 100) / 100,
   };
 }
+async function postWithTiming(path, body) {
+  const snap = _consumeTiming();
+  body.timing = _formatTiming(snap);
+  _enterOverhead();
+  try {
+    return await api(path, body);
+  } catch (e) {
+    _restoreTiming(snap);
+    throw e;
+  } finally {
+    _leaveOverhead();
+  }
+}
+async function flushPendingTiming(note) {
+  if (!T) return null;
+  _settleClock();
+  const p = _tclk.pending;
+  const total = p.human_decision_ms + p.human_editing_ms + p.blocking_wait_ms + p.system_overhead_ms + p.idle_break_ms;
+  if (total < 1) return null;
+  return await postWithTiming("/api/v3/session_event", {tile: T.tile_id, decision: "timing_flush", note: note || "flush"});
+}
+window.__reclaimFlushTiming = flushPendingTiming;
+window.__reclaimTimingState = () => { _settleClock(); return {state: _tclk.state, pending: Object.assign({}, _tclk.pending)}; };
 function corners(o) { const [cx, cy, L, W, t] = o, c = Math.cos(t), s = Math.sin(t), ux = c * L / 2, uy = s * L / 2, vx = -s * W / 2, vy = c * W / 2;
   return [[cx + ux + vx, cy + uy + vy], [cx - ux + vx, cy - uy + vy], [cx - ux - vx, cy - uy - vy], [cx + ux - vx, cy + uy - vy]]; }
 function k() { return $("cv").width / Math.max(img ? img.width : 512, img ? img.height : 512) * zoom; }
@@ -96,6 +188,8 @@ function render() {
   if (edit && editKind) drawEditHandles(ctx);
 }
 async function loadQueue() {
+  _enterOverhead();
+  try {
   const q = await api("/api/v3/tiles?order=" + encodeURIComponent($("orderSel").value)); tiles = q.tiles;
   $("qCount").textContent = tiles.filter(t => t.complete).length + "/" + tiles.length;
   const ol = $("tileList"); ol.innerHTML = "";
@@ -104,6 +198,7 @@ async function loadQueue() {
     li.innerHTML = "<span class='n'>" + t.name + "</span><span class='s'>" + t.decided + "/" + t.n + (t.complete ? " ✓" : "") + "</span>";
     li.onclick = () => openTile(t.tile_id); ol.appendChild(li);
   }
+  } finally { _leaveOverhead(); }
 }
 async function openTile(tid) {
   const seq = ++openSeq;
@@ -113,7 +208,8 @@ async function openTile(tid) {
   catch (e) { if (seq === openSeq) { setTileLoading(false); msg("Could not open tile: " + (e && e.message ? e.message : e) + " - click the tile in the list to retry", true); } }
 }
 async function openTileInner(tid, seq) {
-  const tLoad0 = performance.now();
+  _enterOverhead();
+  try {
   const tv = await api("/api/v3/tile?tile=" + encodeURIComponent(tid));
   if (seq !== openSeq) return;
   T = tv;
@@ -134,10 +230,12 @@ async function openTileInner(tid, seq) {
   $("tileName").textContent = T.name; $("tileProg").textContent = T.decided + "/" + T.n + (T.complete ? " ✓" : "");
   $("tileCond").textContent = T.imaging_condition;
   sel = T.blinded ? null : (T.work_order[0] !== undefined ? T.work_order[0] : (T.objects[0] ? T.objects[0].obj : null));
-  await loadQueue(); if (seq !== openSeq) return; setTileLoading(false); resetObjTiming(); objSystemOverheadMs += Math.max(0, performance.now() - tLoad0); if (sel !== null) await select(sel); else { $("vTitle").textContent = T.blinded ? "(point-free)" : ""; $("vStatus").textContent = ""; $("vInfo").textContent = T.blinded ? "Point-free independent reference view. Press R to draw an independent box anywhere on the tile, or toggle COWC points after boxing to audit completeness." : ""; render(); }
+  await loadQueue(); if (seq !== openSeq) return; setTileLoading(false);
+  } finally { _leaveOverhead(); }
+  if (sel !== null) await select(sel); else { $("vTitle").textContent = T.blinded ? "(point-free)" : ""; $("vStatus").textContent = ""; $("vInfo").textContent = T.blinded ? "Point-free independent reference view. Press R to draw an independent box anywhere on the tile, or toggle COWC points after boxing to audit completeness." : ""; render(); }
 }
 async function select(i) {
-  sel = i; edit = null; editKind = null; $("editBox").classList.add("hidden"); resetObjTiming(); C = null; shownIdx = null;
+  sel = i; edit = null; editKind = null; _syncState(); $("editBox").classList.add("hidden"); C = null; shownIdx = null;
   const o = T.objects.find(x => x.obj === i); if (!o) return;
   $("vTitle").textContent = "#" + i + " (" + o.point_source + ")"; $("vStatus").textContent = o.decision || "undecided";
   $("vInfo").textContent = T.blinded ? ("phase: " + (o.annotation_phase || (showRefPoints ? "post_overlay_audit" : "pre_overlay_independent")))
@@ -146,9 +244,10 @@ async function select(i) {
   if (!T.blinded && !T.conventional) {
     const cseq = ++candSeq; setCandStatus("Computing candidates (SAM)…");
     $("candTbl").innerHTML = "<tr><td>Computing candidates (SAM)… (first vehicle on a cold start can take ~20 s while SAM loads)</td></tr>";
+    _enterBlockingWait();
     try { const cc = await api("/api/v3/candidates?tile=" + encodeURIComponent(T.tile_id) + "&obj=" + i); if (cseq !== candSeq || sel !== i) return; C = cc; shownIdx = C.rank_neural[0]; drawCands(); render(); }
     catch (e) { if (cseq === candSeq) msg(e.message, true); }
-    finally { if (cseq === candSeq) setCandStatus(""); }
+    finally { _leaveBlockingWait(); if (cseq === candSeq) setCandStatus(""); }
   }
 }
 function drawCands() {
@@ -162,13 +261,10 @@ function drawCands() {
 }
 async function decide(d) {
   if (!T || sel === null) return;
-  const body = {tile: T.tile_id, obj: sel, decision: d, timing: timing()};
+  const body = {tile: T.tile_id, obj: sel, decision: d};
   if (d === "approve_candidate" && C && shownIdx !== null) body.action = C.actions[shownIdx];
   try {
-    const tPost0 = performance.now();
-    const r = await api("/api/v3/decide", body); T = r.tile; $("tileProg").textContent = T.decided + "/" + T.n;
-    resetObjTiming();
-    objSystemOverheadMs += Math.max(0, performance.now() - tPost0);
+    const r = await postWithTiming("/api/v3/decide", body); T = r.tile; $("tileProg").textContent = T.decided + "/" + T.n;
     msg("Logged " + d + " (seq " + r.seq + ")");
     if (T.work_order.length && !T.blinded) await select(T.work_order[0]); else { render(); await loadQueue(); }
   } catch (e) { msg(e.message, true); }
@@ -176,7 +272,7 @@ async function decide(d) {
 function startEdit(kind) {
   if (!T) return;
   if (S && S.protocol_arm === "binary_verification") { msg("Geometry editing is disabled in the binary_verification protocol arm.", true); return; }
-  editKind = kind; tEditStart = active;
+  _settleClock(); editKind = kind; _syncState();
   const o = sel !== null ? T.objects.find(x => x.obj === sel) : null;
   if (kind === "edit" && o) edit = (o.final_obb || (C && shownIdx !== null ? C.obbs[shownIdx] : o.original_obb)).slice();
   else edit = null;
@@ -188,18 +284,17 @@ async function saveEdit() {
   if (!edit) return msg("Drag along the car first", true);
   try {
     if (editKind === "indep_ref") {
-      const r = await api("/api/v3/add_independent_ref", {tile: T.tile_id, obb: edit, timing: timing()});
+      const r = await postWithTiming("/api/v3/add_independent_ref", {tile: T.tile_id, obb: edit});
       T = r.tile; msg("Saved independent reference box #" + r.obj + " (" + r.annotation_phase + ")");
     } else if (editKind === "add") {
-      const r = await api("/api/v3/add_missing", {tile: T.tile_id, obb: edit, timing: timing()});
+      const r = await postWithTiming("/api/v3/add_missing", {tile: T.tile_id, obb: edit});
       T = r.tile; msg("Added missing vehicle #" + r.obj);
     } else {
       const d = T.blinded ? "reference_obb" : "manual_correction";
-      const r = await api("/api/v3/decide", {tile: T.tile_id, obj: sel, decision: d, obb: edit, timing: timing()});
+      const r = await postWithTiming("/api/v3/decide", {tile: T.tile_id, obj: sel, decision: d, obb: edit});
       T = r.tile; msg("Saved " + d + " (seq " + r.seq + ")");
     }
-    edit = null; editKind = null; $("editBox").classList.add("hidden"); $("mode").textContent = "";
-    resetObjTiming();
+    edit = null; editKind = null; _syncState(); $("editBox").classList.add("hidden"); $("mode").textContent = "";
     $("tileProg").textContent = T.decided + "/" + T.n;
     if (!T.blinded && T.work_order.length) await select(T.work_order[0]); else { render(); await loadQueue(); }
   } catch (e) { msg(e.message, true); }
@@ -307,7 +402,7 @@ $("toggleRefPoints").onchange = async e => {
   if (!T || !T.blinded) return;
   const vis = Boolean(e.target.checked);
   try {
-    const r = await api("/api/v3/overlay_event", {tile: T.tile_id, visible: vis, timing: timing()});
+    const r = await postWithTiming("/api/v3/overlay_event", {tile: T.tile_id, visible: vis});
     T = r.tile; showRefPoints = vis;
     msg((vis ? "Original COWC points shown for completeness audit" : "Original COWC points hidden") + " (logged seq " + r.seq + ", pre-overlay boxes: " + r.n_boxes_before_overlay + ")");
     render();
@@ -319,8 +414,8 @@ $("startEdit").onclick = () => startEdit("edit");
 $("startRef").onclick = () => startEdit(sel !== null && showRefPoints ? "ref" : "indep_ref");
 $("addMissing").onclick = () => startEdit(T && T.blinded ? "indep_ref" : "add");
 document.querySelectorAll("button[data-rot]").forEach(b => b.onclick = () => { if (!edit) return; edit[4] += parseFloat(b.dataset.rot) * Math.PI / 180; showEditVals(); render(); });
-$("saveEdit").onclick = saveEdit; $("cancelEdit").onclick = () => { edit = null; editKind = null; $("editBox").classList.add("hidden"); $("mode").textContent = ""; render(); };
-$("completeTile").onclick = async () => { try { const r = await api("/api/v3/complete_tile", {tile: T.tile_id, timing: timing(), allow_point_free: Boolean(T && T.blinded)}); T = r.tile; resetObjTiming(); msg("Tile complete ✓"); await loadQueue(); } catch (e) { msg(e.message, true); } };
+$("saveEdit").onclick = saveEdit; $("cancelEdit").onclick = () => { edit = null; editKind = null; _syncState(); $("editBox").classList.add("hidden"); $("mode").textContent = ""; render(); };
+$("completeTile").onclick = async () => { try { const r = await postWithTiming("/api/v3/complete_tile", {tile: T.tile_id, allow_point_free: Boolean(T && T.blinded)}); T = r.tile; msg("Tile complete ✓"); await loadQueue(); } catch (e) { msg(e.message, true); } };
 function nextUnfinishedTile() {
   if (!tiles.length) return null;
   const i = T ? tiles.findIndex(t => t.tile_id === T.tile_id) : -1, n = tiles.length;
@@ -363,7 +458,7 @@ addEventListener("keydown", e => {
   }
   if (e.key === "+" || e.key === "=") return startEdit(T && T.blinded ? "indep_ref" : "add");
   if (e.key === "Tab" && T) { e.preventDefault(); const wo = T.work_order; if (wo.length) select(wo[(wo.indexOf(sel) + 1) % wo.length]); } });
-(async () => { S = await api("/api/v3/session"); $("bucketBadge").textContent = S.bucket + " · " + S.round_id + "/" + S.pass_id; $("modeBadge").textContent = S.session_mode;
+(async () => { _enterOverhead(); try { S = await api("/api/v3/session"); $("bucketBadge").textContent = S.bucket + " · " + S.round_id + "/" + S.pass_id; $("modeBadge").textContent = S.session_mode;
   if (S.protocol_arm && S.protocol_arm !== "standard") { $("armBadge").textContent = "arm: " + S.protocol_arm + (S.arm_half ? " (half " + S.arm_half + ", session " + S.session_order_index + "/6, frozen v3_init)" : " (frozen v3_init)"); $("armBadge").classList.remove("hidden"); }
   const C0 = S.canonical; $("canonBanner").textContent = "CANONICAL PARTITION: " + C0.canonical_partition + "  ·  allowed source mosaics: " + C0.allowed_source_mosaics.join(", ")
     + "  ·  loaded: " + S.tile_source_mosaics.join(", ") + "  ·  manifest " + C0.manifest_version + " sha256 " + C0.sha256_short + "  ·  policy training: " + (C0.policy_training ? "YES" : "NO") + (C0.formal_analysis ? "" : "  ·  EXCLUDED FROM FORMAL ANALYSIS");
@@ -378,4 +473,4 @@ addEventListener("keydown", e => {
     : (S.conventional ? "Conventional inspection baseline (raw VS Label Refiner boxes, no RECLAIM ranking): K keep original · M correct geometry · D duplicate · N not a vehicle · Q quarantine · + add missed vehicle · Tab next"
       : (S.protocol_arm === "binary_verification" ? "Binary verification arm (geometry editing disabled): A approve shown · X reject candidate · K keep original · D duplicate · N not a vehicle · Q quarantine · Tab next"
         : "A approve the shown (white) candidate · click a row to show an alternative · K keep original · M correct geometry · D duplicate · N not a vehicle · Q quarantine · + add missed vehicle · Tab next"));
-  $("sessInfo").textContent = S.records + " records" + (S.excluded_protocol_arm_tiles ? " · " + S.excluded_protocol_arm_tiles + " arm tiles excluded" : "") + " · log " + S.log; await loadQueue(); if (tiles.length) await openTile(tiles[0].tile_id); else setTileLoading(false); })().catch(e => { setTileLoading(false); msg("Could not start session: " + (e && e.message ? e.message : e), true); });
+  $("sessInfo").textContent = S.records + " records" + (S.excluded_protocol_arm_tiles ? " · " + S.excluded_protocol_arm_tiles + " arm tiles excluded" : "") + " · log " + S.log; await loadQueue(); } finally { _leaveOverhead(); } if (tiles.length) await openTile(tiles[0].tile_id); else setTileLoading(false); })().catch(e => { setTileLoading(false); msg("Could not start session: " + (e && e.message ? e.message : e), true); });

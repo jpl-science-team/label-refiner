@@ -754,7 +754,9 @@ class AgentV3:
         raw_t = dict(timing or {})
         clean_t = {}
         for k, v in raw_t.items():
-            if isinstance(v, (int, float)):
+            if isinstance(v, bool):
+                clean_t[k] = v
+            elif isinstance(v, (int, float)):
                 clean_t[k] = float(v)
             elif isinstance(v, str):
                 clean_t[k] = v
@@ -887,7 +889,7 @@ class AgentV3:
 
     def log_session_event(self, tid, decision, timing=None, note=""):
         """Log explicit session lifecycle events (e.g. session_paused, session_resumed)."""
-        if decision not in ("session_paused", "session_resumed"):
+        if decision not in ("session_paused", "session_resumed", "timing_flush"):
             raise ValueError(f"unsupported session event: {decision}")
         with self.lock:
             tid = tid if tid in self.tiles else next(iter(self.tiles))
