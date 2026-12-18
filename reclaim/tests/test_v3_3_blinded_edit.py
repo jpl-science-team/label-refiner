@@ -1,0 +1,125 @@
+"""Blinded-mode box editing (M): add_independent_ref -> select -> decide('reference_obb', revised) revises in place."""
+import json
+import sys
+from pathlib import Path
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from agent.core_v3 import AgentV3
+from evaluation.reference_v3 import reconstruct_tile_references
+from experiments.v3 import eval_human_rounds as E
+from test_v3_3_e2e_audit import _ensure_synthetic_images
+from test_v3_3_browser_timing import _SimpleCDP, _find_chrome, _free_port, _launch_headless_chrome, _make_synth_agent
+
+
+def test_blinded_edit_revises_independent_box_in_place(tmp_path, monkeypatch):
+    _ensure_synthetic_images(monkeypatch, tmp_path)
+    ag = AgentV3("cowc_reference_utah", "R1", workdir=tmp_path, use_sam=False)
+    tid = sorted(ag.tiles)[0]
+    a = ag.add_independent_ref(tid, [120.0, 120.0, 30.0, 14.0, 0.1])
+    b = ag.add_independent_ref(tid, [260.0, 240.0, 28.0, 13.0, 0.6])
+    # Edit box A in place (as the GUI does after click + M + Enter)
+    rev = [122.0, 119.0, 33.0, 15.0, 0.3]
+    r = ag.decide(tid, a["obj"], "reference_obb", obb=rev)
+    assert r["decision"] == "reference_obb"
+    view = ag.tile_view(tid)
+    oa = [o for o in view["objects"] if o["obj"] == a["obj"]][0]
+    assert oa["final_obb"] == pytest.approx(rev, abs=1e-6)
+    # second revision of the same box still stays one box
+    rev2 = [123.0, 118.0, 34.0, 15.5, 0.35]
+    ag.decide(tid, a["obj"], "reference_obb", obb=rev2)
+    refs = E.load_reference(tmp_path / "logs/v3", "cowc_reference_utah", pass_id="p1")
+    active = refs[tid]["active_refs"]
+    assert len(active) == 2, [e["ref_id"] for e in active]
+    got = sorted([tuple(round(v, 4) for v in e["obb"]) for e in active])
+    assert tuple(round(v, 4) for v in rev2) in got
+    assert len(refs[tid]["added"]) == 2
+    # N removes a saved independent box without leaving a stale copy
+    ag.decide(tid, b["obj"], "not_vehicle")
+    refs = E.load_reference(tmp_path / "logs/v3", "cowc_reference_utah", pass_id="p1")
+    assert len(refs[tid]["active_refs"]) == 1
+    assert refs[tid]["active_refs"][0]["obb"] == pytest.approx(rev2, abs=1e-6)
+    # Replay from disk gives the same state
+    ag2 = AgentV3("cowc_reference_utah", "R1", workdir=tmp_path, use_sam=False)
+    v2 = ag2.tile_view(tid)
+    assert [o for o in v2["objects"] if o["obj"] == a["obj"]][0]["final_obb"] == pytest.approx(rev2, abs=1e-6)
+
+
+def test_blinded_edit_ui_wiring():
+    js = (ROOT / "gui/static/v3.js").read_text(encoding="utf-8")
+    html = (ROOT / "gui/static/v3.html").read_text(encoding="utf-8")
+    assert 'id="editBlindBox"' in html
+    assert "#editBlindBox" in js and '$("editBlindBox").onclick' in js
+    assert 'if (k === "m") return startEdit("edit");' in js
+    assert "Click a saved box first, then press M to edit it" in js
+    assert "insideObb(o.final_obb, p)" in js
+    assert "click a saved box + M to adjust handles, N to remove" in js
+
+
+@pytest.mark.skipif(_find_chrome() is None, reason="Headless Chrome not available on this host")
+def test_real_browser_blinded_click_box_then_m_edits_in_place(tmp_path):
+    import threading, time
+    from http.server import ThreadingHTTPServer
+    from gui.server_v3 import make_handler_v3
+    import shutil
+    ag = _make_synth_agent("cowc_reference_utah", tmp_path)
+    port = _free_port(); token = "edit_tok"
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler_v3(ag, token))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    proc, (ws, udir) = _launch_headless_chrome(_free_port())
+    cdp = _SimpleCDP(ws)
+    try:
+        cdp.call("Page.enable"); cdp.call("Runtime.enable")
+        cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{port}/?token={token}"})
+        for _ in range(200):
+            if cdp.eval_js("Boolean(document.getElementById('tileName').textContent && document.getElementById('tileLoading').classList.contains('hidden'))"):
+                break
+            time.sleep(0.05)
+        # Draw one independent box from (200,200) to (260,200)
+        cdp.eval_js("document.getElementById('startRef').click()", await_promise=False)
+        cdp.eval_js("""(() => {
+          const cv = document.getElementById('cv'), r = cv.getBoundingClientRect(), sx = r.width / cv.width, sy = r.height / cv.height;
+          const ev = (t, x, y, tgt) => tgt.dispatchEvent(new PointerEvent(t, {bubbles:true, clientX: r.left + x*sx, clientY: r.top + y*sy, pointerId: 1}));
+          ev('pointerdown', 200, 200, cv); ev('pointermove', 260, 200, cv); ev('pointerup', 260, 200, window);
+        })()""", await_promise=False)
+        cdp.eval_js("document.getElementById('saveEdit').click()", await_promise=False)
+        for _ in range(100):
+            if cdp.eval_js("!document.body.classList.contains('busy') && document.getElementById('editBox').classList.contains('hidden')"):
+                break
+            time.sleep(0.05)
+        # M with nothing selected must not enter edit mode
+        cdp.eval_js("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'm', bubbles: true}))", await_promise=False)
+        assert cdp.eval_js("document.getElementById('editBox').classList.contains('hidden')")
+        # Click inside the saved box but far from its center point (>18 px): near the right end (252, 203)
+        cdp.eval_js("""(() => {
+          const cv = document.getElementById('cv'), r = cv.getBoundingClientRect(), sx = r.width / cv.width, sy = r.height / cv.height;
+          cv.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true, clientX: r.left + 252*sx, clientY: r.top + 203*sy, pointerId: 1}));
+        })()""", await_promise=False)
+        time.sleep(0.2)
+        selected = cdp.eval_js("sel")
+        assert selected is not None, "clicking inside a saved box did not select it"
+        cdp.eval_js("document.getElementById('editBlindBox').click()", await_promise=False)
+        assert not cdp.eval_js("document.getElementById('editBox').classList.contains('hidden')")
+        # lengthen via W key a few times, then Enter
+        for _ in range(3):
+            cdp.eval_js("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'w', bubbles: true}))", await_promise=False)
+        cdp.eval_js("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}))", await_promise=False)
+        for _ in range(100):
+            if cdp.eval_js("!document.body.classList.contains('busy') && document.getElementById('editBox').classList.contains('hidden')"):
+                break
+            time.sleep(0.05)
+    finally:
+        cdp.close(); httpd.shutdown(); proc.terminate(); shutil.rmtree(udir, ignore_errors=True)
+    recs = ag.log.records
+    assert sum(1 for r in recs if r["decision"] == "add_independent_ref") == 1
+    edits = [r for r in recs if r["kind"] == "object" and r["decision"] == "reference_obb"]
+    assert len(edits) == 1 and edits[0].get("supersedes") is not None
+    tid = recs[0]["tile_id"]
+    refs = reconstruct_tile_references(recs)
+    assert len(refs[tid]["active_refs"]) == 1
+    orig = [r for r in recs if r["decision"] == "add_independent_ref"][0]["final_obb"]
+    assert refs[tid]["active_refs"][0]["obb"][2] == pytest.approx(orig[2] + 6.0, abs=0.05)  # 3 x W (+2 px)
+

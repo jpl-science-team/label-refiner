@@ -10,7 +10,7 @@ let busyPosts = 0;
 function setBusy(on) {
   busyPosts = Math.max(0, busyPosts + (on ? 1 : -1)); const b = busyPosts > 0;
   document.body.classList.toggle("busy", b);
-  document.querySelectorAll("button[data-d], #saveEdit, #completeTile, #addMissing, #nextTile, #startEdit, #startRef, button[data-rot]").forEach(btn => { btn.disabled = b; });
+  document.querySelectorAll("button[data-d], #saveEdit, #completeTile, #addMissing, #nextTile, #startEdit, #startRef, #editBlindBox, button[data-rot]").forEach(btn => { btn.disabled = b; });
   const el = $("busyBadge"); if (el) el.classList.toggle("hidden", !b);
 }
 async function api(path, body) {
@@ -274,8 +274,11 @@ function startEdit(kind) {
   if (S && S.protocol_arm === "binary_verification") { msg("Geometry editing is disabled in the binary_verification protocol arm.", true); return; }
   _settleClock(); editKind = kind; _syncState();
   const o = sel !== null ? T.objects.find(x => x.obj === sel) : null;
-  if (kind === "edit" && o) edit = (o.final_obb || (C && shownIdx !== null ? C.obbs[shownIdx] : o.original_obb)).slice();
-  else edit = null;
+  if (kind === "edit") {
+    if (sel === null || !o) { editKind = null; _syncState(); msg(T.blinded ? "Click a saved box first, then press M to edit it" : "Select a vehicle first, then press M to edit it", true); return; }
+    const base = o.final_obb || (C && shownIdx !== null ? C.obbs[shownIdx] : o.original_obb);
+    edit = base ? base.slice() : null;
+  } else edit = null;
   $("editBox").classList.remove("hidden"); $("mode").textContent = kind === "add" ? "Drag along missed vehicle" : (kind === "indep_ref" ? "Drag along any vehicle (independent)" : "Drag along vehicle");
   showEditVals(); render();
 }
@@ -329,6 +332,10 @@ function drawEditHandles(ctx) {
   ctx.fillStyle = "#06b6d4"; ctx.beginPath(); ctx.arc(cX, cY, 3, 0, 6.283); ctx.fill();
   ctx.restore();
 }
+function insideObb(obb, p) {
+  const [cx, cy, L, W, t] = obb, c = Math.cos(t), sn = Math.sin(t), dx = p[0] - cx, dy = p[1] - cy;
+  return Math.abs(dx * c + dy * sn) <= L / 2 && Math.abs(-dx * sn + dy * c) <= W / 2;
+}
 function insideEdit(p) {
   const g = editGeom(), dx = p[0] - g.cx, dy = p[1] - g.cy;
   return Math.abs(dx * g.ux + dy * g.uy) <= g.L / 2 && Math.abs(dx * g.vx + dy * g.vy) <= g.W / 2;
@@ -359,6 +366,13 @@ $("cv").onpointerdown = e => {
   for (const o of T.objects) {
     if (T.blinded && !showRefPoints && o.point_source !== "independent_unanchored" && o.point_source !== "human_added") continue;
     const d = Math.hypot(o.point[0] - p[0], o.point[1] - p[1]); if (d < bd) { bd = d; best = o.obj; }
+  }
+  if (T.blinded) {
+    // Clicking anywhere inside a saved box selects it (smallest containing box wins when boxes overlap)
+    let bestArea = Infinity;
+    for (const o of T.objects) {
+      if (o.final_obb && insideObb(o.final_obb, p)) { const area = o.final_obb[2] * o.final_obb[3]; if (area < bestArea) { bestArea = area; best = o.obj; } }
+    }
   }
   if (best !== null) select(best);
 };
@@ -412,6 +426,7 @@ $("zoom").oninput = e => { zoom = parseFloat(e.target.value); render(); };
 document.querySelectorAll("button[data-d]").forEach(b => b.onclick = () => decide(b.dataset.d));
 $("startEdit").onclick = () => startEdit("edit");
 $("startRef").onclick = () => startEdit(sel !== null && showRefPoints ? "ref" : "indep_ref");
+$("editBlindBox").onclick = () => startEdit("edit");
 $("addMissing").onclick = () => startEdit(T && T.blinded ? "indep_ref" : "add");
 document.querySelectorAll("button[data-rot]").forEach(b => b.onclick = () => { if (!edit) return; edit[4] += parseFloat(b.dataset.rot) * Math.PI / 180; showEditVals(); render(); });
 $("saveEdit").onclick = saveEdit; $("cancelEdit").onclick = () => { edit = null; editKind = null; _syncState(); $("editBox").classList.add("hidden"); $("mode").textContent = ""; render(); };
@@ -448,6 +463,7 @@ addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
   if (T && T.blinded) {
     if (k === "r") return startEdit(sel !== null && showRefPoints ? "ref" : "indep_ref");
+    if (k === "m") return startEdit("edit");
     if (k === "d") return decide("mark_duplicate"); if (k === "n") return decide("not_vehicle"); if (k === "u") return decide("uncertain");
   } else {
     if (k === "a" && !T.conventional) return decide("approve_candidate");
@@ -469,7 +485,7 @@ addEventListener("keydown", e => {
   $("policyBadge").textContent = S.blinded ? "policy hidden" : (S.conventional ? "conventional baseline (no RECLAIM)" : "policy " + S.policy.neural);
   if (S.blinded || S.conventional) { $("orderSel").value = "alpha"; $("orderSel").disabled = true; }
   $("help").textContent = S.blinded
-    ? "Blinded point-free reference: press R and drag along each vehicle (front→back), adjust, Enter. Centers are NEVER anchored to COWC dots. After boxing, optionally check 'Show original COWC points' for completeness audit (logged). Tile complete ✓ when done."
+    ? "Blinded point-free reference: press R and drag along each vehicle (front→back), adjust, Enter. Centers are NEVER anchored to COWC dots. To fix a saved box: click a saved box + M to adjust handles, N to remove. After boxing, optionally check 'Show original COWC points' for completeness audit (logged). Tile complete ✓ when done."
     : (S.conventional ? "Conventional inspection baseline (raw VS Label Refiner boxes, no RECLAIM ranking): K keep original · M correct geometry · D duplicate · N not a vehicle · Q quarantine · + add missed vehicle · Tab next"
       : (S.protocol_arm === "binary_verification" ? "Binary verification arm (geometry editing disabled): A approve shown · X reject candidate · K keep original · D duplicate · N not a vehicle · Q quarantine · Tab next"
         : "A approve the shown (white) candidate · click a row to show an alternative · K keep original · M correct geometry · D duplicate · N not a vehicle · Q quarantine · + add missed vehicle · Tab next"));
