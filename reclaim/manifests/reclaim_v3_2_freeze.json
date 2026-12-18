@@ -1,6 +1,6 @@
 {
  "version": "reclaim_v3_2_freeze_amendment",
- "written": "2026-12-18 10:20:55 -0500",
+ "written": "2026-12-18 11:03:34 -0500",
  "authorized_by": [
   "[t656u]"
  ],
@@ -375,7 +375,7 @@
   "agent/core.py": "72d7e6b245a090069f9f56e551d77b46d39bc02717786e879a3653e0e42baddd",
   "gui/server.py": "e284566b7a42aa26a7a7aeb97074640b8cffb50294dd4254d083f0c9e05b5787",
   "gui/server_v3.py": "fe85ed12c21d97dd186aa3a297e79e9b1388d0c57ac853637a4a981fce16d7fd",
-  "gui/static/v3.js": "6e2f2b52be0fe6662c8693e3a662d3848472832f0736495e5b8447d8e0b1b540",
+  "gui/static/v3.js": "8db72ba628f59403e551306c557ee08ae339193540e3e2b5a69b5a00d398225c",
   "gui/static/v3.html": "6c1296ae3cfe3a5013478d28a9319f57172c2212a679d6184327055b1ba775e4",
   "gui/static/v3.css": "e4b7801524f8b0944b338b2a356c93f7ca88570f07921afb1f6131690dca3ca4",
   "staging/lr_output.py": "c852eb1fb0b826c86674a36fae81983df6726f7e2ec45dc94ba2fd39a0f311be",

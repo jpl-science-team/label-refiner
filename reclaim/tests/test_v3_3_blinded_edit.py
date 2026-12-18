@@ -242,3 +242,93 @@ def test_real_browser_blinded_r_with_overlay_and_selection_adds_new_box(tmp_path
     # box 1 kept its place (only lengthened by M); boxes 2 and 3 are separate new boxes
     centers = sorted(round(e["obb"][1]) for e in refs[tid]["active_refs"])
     assert len(set(centers)) == 3, centers   # three separate boxes, none replaced another
+
+
+def test_blinded_counter_wiring():
+    """Blinded #tileProg and queue rows show an active-box count, never decided/n (which leaks hidden COWC points)."""
+    js = (ROOT / "gui/static/v3.js").read_text(encoding="utf-8")
+    assert 'tileProg").textContent = T.decided + "/" + T.n' not in js
+    assert '"</span><span class=\'s\'>" + t.decided + "/" + t.n' not in js
+    assert "function blindedBoxCount(tile)" in js
+    assert "if (T && T.blinded) return boxWord(blindedBoxCount(T))" in js
+    assert "if (S && S.blinded) {" in js
+    # non-blinded display unchanged
+    assert 'return T.decided + "/" + T.n' in js
+    assert 'return t.decided + "/" + t.n' in js
+
+
+@pytest.mark.skipif(_find_chrome() is None, reason="Headless Chrome not available on this host")
+def test_real_browser_blinded_counter_shows_box_count(tmp_path):
+    """Blinded counter: '0 boxes' on load, '3 boxes' after 3 independent boxes and after an M edit; no N/M slash."""
+    import threading, time
+    from http.server import ThreadingHTTPServer
+    from gui.server_v3 import make_handler_v3
+    import shutil
+    ag = _make_synth_agent("cowc_reference_utah", tmp_path)
+    assert ag.blinded
+    port = _free_port(); token = "cnt_tok"
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler_v3(ag, token))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    proc, (ws, udir) = _launch_headless_chrome(_free_port())
+    cdp = _SimpleCDP(ws)
+
+    def wait_saved():
+        for _ in range(100):
+            if cdp.eval_js("!document.body.classList.contains('busy') && document.getElementById('editBox').classList.contains('hidden')"):
+                time.sleep(0.1)
+                return
+            time.sleep(0.05)
+        raise AssertionError("edit was not saved")
+
+    def key(k):
+        cdp.eval_js(f"window.dispatchEvent(new KeyboardEvent('keydown', {{key: '{k}', bubbles: true}}))", await_promise=False)
+
+    def draw(coords):
+        cdp.eval_js(_DRAG_JS % ", ".join(str(c) for c in coords), await_promise=False)
+
+    prog = lambda: cdp.eval_js("document.getElementById('tileProg').textContent")
+    queue = lambda: cdp.eval_js("Array.from(document.querySelectorAll('#tileList li .s')).map(e => e.textContent).join('|')")
+    cur_queue = lambda: cdp.eval_js("(document.querySelector('#tileList li.cur .s') || {textContent: ''}).textContent")
+
+    try:
+        cdp.call("Page.enable"); cdp.call("Runtime.enable")
+        cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{port}/?token={token}"})
+        for _ in range(200):
+            if cdp.eval_js("Boolean(document.getElementById('tileName').textContent && document.getElementById('tileLoading').classList.contains('hidden'))"):
+                break
+            time.sleep(0.05)
+        assert cdp.eval_js("Boolean(T && T.blinded)")
+        hidden = cdp.eval_js("T.n")
+        assert hidden > 0, "synthetic tile should have hidden COWC points for this check"
+        assert prog() == "0 boxes", prog()
+        q0 = queue()
+        assert "/" not in q0, q0
+        assert all(s.endswith("boxes") or s.endswith("box") for s in q0.split("|")), q0
+        for coords in ((200, 200, 260, 200), (200, 320, 260, 320), (200, 420, 260, 420)):
+            key("r")
+            assert cdp.eval_js("editKind") == "indep_ref"
+            draw(coords); key("Enter"); wait_saved()
+        assert sum(1 for r in ag.log.records if r["decision"] == "add_independent_ref") == 3
+        assert prog() == "3 boxes", prog()
+        assert cur_queue() == "3 boxes", cur_queue()
+        assert "/" not in queue(), queue()
+        # M edit of box 1 in place: still 3 boxes (no double counting)
+        cdp.eval_js(_CLICK_JS % "252, 203", await_promise=False)
+        time.sleep(0.2)
+        assert cdp.eval_js("sel") is not None
+        key("m")
+        assert cdp.eval_js("editKind") == "edit"
+        for _ in range(3):
+            key("w")
+        key("Enter"); wait_saved()
+        assert prog() == "3 boxes", prog()
+        assert cur_queue() == "3 boxes", cur_queue()
+        # Removing a box with N drops the active count (decided count would not)
+        key("n")
+        for _ in range(100):
+            if prog() == "2 boxes":
+                break
+            time.sleep(0.05)
+        assert prog() == "2 boxes", prog()
+    finally:
+        cdp.close(); httpd.shutdown(); proc.terminate(); shutil.rmtree(udir, ignore_errors=True)

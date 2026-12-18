@@ -187,6 +187,24 @@ function render() {
   if (edit) poly(ctx, edit, "#06b6d4", false, 3);
   if (edit && editKind) drawEditHandles(ctx);
 }
+// Blinded mode: the denominator T.n / t.n counts the hidden COWC points plus every drawn box, so "decided/n"
+// inflates as boxes are added (0/7 -> 7/14) and leaks the hidden point count. Show the active saved-box count instead.
+function blindedBoxCount(tile) {
+  return tile.objects.filter(o => o.decision && o.final_obb && o.decision !== "not_vehicle" && o.decision !== "mark_duplicate" && o.decision !== "duplicate").length;
+}
+function boxWord(n) { return n + (n === 1 ? " box" : " boxes"); }
+function tileProgText(done) {
+  if (T && T.blinded) return boxWord(blindedBoxCount(T)) + (done && T.complete ? " ✓" : "");
+  return T.decided + "/" + T.n + (done && T.complete ? " ✓" : "");
+}
+function queueProgText(t) {
+  if (S && S.blinded) {
+    // Queue rows carry no per-object data; t.decided counts decided objects. For the open tile use its exact active boxes.
+    const n = (T && T.blinded && T.tile_id === t.tile_id) ? blindedBoxCount(T) : t.decided;
+    return boxWord(n) + (t.complete ? " ✓" : "");
+  }
+  return t.decided + "/" + t.n + (t.complete ? " ✓" : "");
+}
 async function loadQueue() {
   _enterOverhead();
   try {
@@ -195,7 +213,7 @@ async function loadQueue() {
   const ol = $("tileList"); ol.innerHTML = "";
   for (const t of tiles) {
     const li = document.createElement("li"); li.className = (t.complete ? "done " : "") + (T && T.tile_id === t.tile_id ? "cur" : "");
-    li.innerHTML = "<span class='n'>" + t.name + "</span><span class='s'>" + t.decided + "/" + t.n + (t.complete ? " ✓" : "") + "</span>";
+    li.innerHTML = "<span class='n'>" + t.name + "</span><span class='s'>" + queueProgText(t) + "</span>";
     li.onclick = () => openTile(t.tile_id); ol.appendChild(li);
   }
   } finally { _leaveOverhead(); }
@@ -227,7 +245,7 @@ async function openTileInner(tid, seq) {
       im.onerror = () => rej(new Error("tile image could not be decoded")); im.src = url; });
   } finally { URL.revokeObjectURL(url); }
   if (seq !== openSeq) return;
-  $("tileName").textContent = T.name; $("tileProg").textContent = T.decided + "/" + T.n + (T.complete ? " ✓" : "");
+  $("tileName").textContent = T.name; $("tileProg").textContent = tileProgText(true);
   $("tileCond").textContent = T.imaging_condition;
   sel = T.blinded ? null : (T.work_order[0] !== undefined ? T.work_order[0] : (T.objects[0] ? T.objects[0].obj : null));
   await loadQueue(); if (seq !== openSeq) return; setTileLoading(false);
@@ -264,7 +282,7 @@ async function decide(d) {
   const body = {tile: T.tile_id, obj: sel, decision: d};
   if (d === "approve_candidate" && C && shownIdx !== null) body.action = C.actions[shownIdx];
   try {
-    const r = await postWithTiming("/api/v3/decide", body); T = r.tile; $("tileProg").textContent = T.decided + "/" + T.n;
+    const r = await postWithTiming("/api/v3/decide", body); T = r.tile; $("tileProg").textContent = tileProgText(false);
     msg("Logged " + d + " (seq " + r.seq + ")");
     if (T.work_order.length && !T.blinded) await select(T.work_order[0]); else { render(); await loadQueue(); }
   } catch (e) { msg(e.message, true); }
@@ -298,7 +316,7 @@ async function saveEdit() {
       T = r.tile; msg("Saved " + d + " (seq " + r.seq + ")");
     }
     edit = null; editKind = null; _syncState(); $("editBox").classList.add("hidden"); $("mode").textContent = "";
-    $("tileProg").textContent = T.decided + "/" + T.n;
+    $("tileProg").textContent = tileProgText(false);
     if (!T.blinded && T.work_order.length) await select(T.work_order[0]); else { render(); await loadQueue(); }
   } catch (e) { msg(e.message, true); }
 }
