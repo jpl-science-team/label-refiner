@@ -323,6 +323,17 @@ def evaluate(evc, refs, choice, *, is_raw_vs_lr=False, baseline_tile_metrics=Non
         ge_0_7=geom_pooled["frac_iou_ge_0.70"],
         **{"ge_0.7": geom_pooled["frac_iou_ge_0.70"]},
     )
+    srcs = sorted(groups["source_image"])
+    if len(srcs) >= 2:
+        rng = np.random.default_rng(0)
+        bs = []
+        for _ in range(2000):
+            pick = rng.choice(srcs, len(srcs), replace=True)
+            vals = [poly_iou(p, r) for s in pick for p, r in groups["source_image"][s]]
+            if vals:
+                bs.append(float(np.mean(vals)))
+        if bs:
+            pooled["ci95_source_image_bootstrap"] = [float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))]
     res = {
         "pooled": pooled,
         "matched_object_geometry": geom_pooled,
@@ -569,9 +580,13 @@ def run(dev, evc, refs, quick=False, arm_logs=None, independent_arm_refs=None):
                 curves.append({
                     "regime": regime,
                     "budget_s": B,
+                    "order_seed": None,
                     "status": "unreached",
                     "budget_reached": False,
                     "available_s": avail_s,
+                    "n_records": len(dev),
+                    "spent_s": avail_s,
+                    "n_corrections": total_corr,
                     "neural": None,
                     "logistic": None,
                 })
@@ -781,7 +796,8 @@ def attach_q(evc, refs, orig_objects_by_tile=None, tile_descriptors=None):
         if tile_descriptors and tid in tile_descriptors:
             m.update(tile_descriptors[tid])
         gsd_m = float(m.get("gsd_m", 0.15))
-        if m.get("active_refs") and any(e.get("orig_obj") is None for e in m["active_refs"]):
+        has_points = bool(orig_objects_by_tile and tid in orig_objects_by_tile) or any(t == tid and "point" in c for (t, _), c in evc.items())
+        if m.get("active_refs") and any(e.get("orig_obj") is None for e in m["active_refs"]) and (not m.get("objects") or has_points):
             # Point-free blinded reference log: deterministic 1-to-1 Hungarian association
             if orig_objects_by_tile and tid in orig_objects_by_tile:
                 orig_objs = orig_objects_by_tile[tid]

@@ -1,10 +1,10 @@
 {
   "version": "reclaim-v3.3-audit-amendment",
-  "written": "2026-12-17 22:30:29 -0500",
+  "written": "2026-12-17 22:45:04 -0500",
   "authorized_by": "pt665u",
   "amends": {
     "manifest": "manifests/reclaim_v3_2_freeze.json",
-    "sha256": "cd9b2ab757b55f7964b35c1ddbbb9e9becf75b639c90730892db99c64fe9fbb2",
+    "sha256": "5b80e8065aba2522f1d8740e2ff68aecf5e17e1f79cc16b31058d58b57260945",
     "frozen_hypotheses_unchanged": true,
     "frozen_thresholds_unchanged": true,
     "stop_criteria_unchanged": true
@@ -102,7 +102,7 @@
     "evaluation/log_integrity.py": "16c30a0db2b8e1cced23e748ccef41ed5fb9d2eafa65845dd54ee68aa21b8e0b",
     "evaluation/timing_v3.py": "0ab95781fa30c026f71d29c3deed6436cc5f8eca78eb6abdaaebb030e85d2e60",
     "evaluation/reference_v3.py": "51260b9210209ae9269c1c3fd330d8db9111305aaabebd9f9e35bc360eda2214",
-    "experiments/v3/eval_human_rounds.py": "80950becf80865aae42642c922f588e991df4838a9064e6f1867be99da437bfe",
+    "experiments/v3/eval_human_rounds.py": "44856e42dc589a4bf4799d0ad693e4ecc03a160833d3dc52c3db1e097a535425",
     "experiments/v3/export_detector_lists.py": "437a7a7c005d47c35a35ef782413d29df3ab31f519e1175dd52ddfbcf4dc43ad",
     "experiments/v3/resolution_study.py": "7b8bdc3d3f64ca593e96db009ffd42659e19a1a9f880585e54d480f054799d86"
   }

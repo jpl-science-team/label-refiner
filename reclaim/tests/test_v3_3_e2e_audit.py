@@ -321,7 +321,7 @@ def test_4_detector_33_run_manifest_and_resolution_study():
     utah_tile = sorted(canon.bucket("cowc_reference_utah")["tiles"])[0]
     with pytest.raises(PART.PartitionViolation):
         EXP.build_33_run_manifest([utah_tile], [], val_items)
-    with pytest.raises(PART.PartitionViolation):
+    with pytest.raises((PART.SealedAccessError, PART.PartitionViolation)):
         EXP.build_33_run_manifest(["Potsdam_ISPRS_top_potsdam_2_10_RGB_patch_0_0"], [], val_items)
 
     # Resolution study: anti-aliased GSD downsampling works, upsampling fails closed

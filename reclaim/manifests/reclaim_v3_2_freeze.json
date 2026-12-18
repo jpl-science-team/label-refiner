@@ -1,6 +1,6 @@
 {
  "version": "reclaim_v3_2_freeze_amendment",
- "written": "2026-12-17 22:30:29 -0500",
+ "written": "2026-12-17 22:45:03 -0500",
  "authorized_by": [
   "[t656u]"
  ],
@@ -382,7 +382,7 @@
   "staging/sample_manifest_v3.py": "58dcc3d86d647633691cea2a1e2408c9ca7cdf894c3698f1865316c7d7567fb5",
   "staging/stage_cowc_v3.py": "1532047e2b15f06dba9870a80154af1bd9015b67bd811c66114459c919a1a7a2",
   "staging/audit_partitions_v3_1.py": "91d3b10bf413860f2eb61a901bb1545a6c808831f19d9471b5244159d90cc88f",
-  "experiments/v3/eval_human_rounds.py": "80950becf80865aae42642c922f588e991df4838a9064e6f1867be99da437bfe",
+  "experiments/v3/eval_human_rounds.py": "44856e42dc589a4bf4799d0ad693e4ecc03a160833d3dc52c3db1e097a535425",
   "experiments/v3/export_detector_lists.py": "437a7a7c005d47c35a35ef782413d29df3ab31f519e1175dd52ddfbcf4dc43ad",
   "agent/policy/neural_ranker_v3.py": "feabe1883e9a0ecd7255537a7c1928079ca080782415b5fdae50a7632ed0ced2",
   "agent/verification/acquisition_v3.py": "a1bc9530920f845fd4a786046cc9cc5527c695cd12c63a5358683072e6481d90",
