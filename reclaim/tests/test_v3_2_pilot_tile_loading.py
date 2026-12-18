@@ -55,6 +55,10 @@ def test_v3_js_parses_and_reports_tile_load_errors():
     # image decode failures must reject (not hang openTile), and startup / tile errors must be shown
     assert "im.onerror" in src
     assert "Could not open tile" in src and "Could not start session" in src
+    html = (ROOT / "gui/static/v3.html").read_text()
+    assert 'id="tileLoading"' in html and "Loading tile…" in html
+    assert 'id="candStatus"' in html and "Computing candidates (SAM)…" in src
+    assert "setTileLoading(true" in src and 'setCandStatus("Computing candidates (SAM)…")' in src
 
 
 def test_pilot_tile_image_and_candidates_load_while_candidates_compute(tmp_path):
@@ -102,3 +106,34 @@ def test_pilot_tile_image_and_candidates_load_while_candidates_compute(tmp_path)
         assert dt_tile < slow / 2, dt_tile
     finally:
         httpd.shutdown()
+
+
+def test_next_tile_skips_finished_tiles_and_editor_and_busy_ui_present():
+    src = (ROOT / "gui/static/v3.js").read_text()
+    html = (ROOT / "gui/static/v3.html").read_text()
+    # Next tile searches forward for an unfinished tile, then wraps to earlier unfinished tiles
+    assert "function nextUnfinishedTile()" in src and "if (!t.complete" in src
+    assert "$(\"nextTile\").onclick = () => goNextUnfinished();" in src
+    assert "All tiles in this session are complete!" in src
+    node = shutil.which("node")
+    if node:
+        start = src.index("function nextUnfinishedTile()")
+        end = src.index("async function goNextUnfinished()")
+        script = ("let tiles, T;\n" + src[start:end] + "\n"
+                  "const mk = c => c.map((x, i) => ({tile_id: 't' + i, complete: x}));\n"
+                  "tiles = mk([false, true, false, true]); T = {tile_id: 't0'}; if (nextUnfinishedTile().tile_id !== 't2') throw 'forward';\n"
+                  "T = {tile_id: 't2'}; if (nextUnfinishedTile().tile_id !== 't0') throw 'wrap';\n"
+                  "tiles = mk([true, true, false]); T = {tile_id: 't2'}; if (nextUnfinishedTile() !== null) throw 'only current unfinished';\n"
+                  "tiles = mk([true, true]); T = {tile_id: 't1'}; if (nextUnfinishedTile() !== null) throw 'all complete';\n"
+                  "console.log('NEXT_OK');\n")
+        r = subprocess.run([node, "-e", script], capture_output=True, text=True)
+        assert r.returncode == 0 and "NEXT_OK" in r.stdout, r.stderr
+    # OBB editor handles: move inside, rotation knob, 4 edge handles, rotation buttons, readout
+    for token in ("function editHandles()", "rotate:", "lenF", "widL", 'mode: hit', '"move"'):
+        assert token in src, token
+    for deg in ('data-rot="-5"', 'data-rot="-1"', 'data-rot="1"', 'data-rot="5"'):
+        assert deg in html, deg
+    assert "px @ " in src
+    # busy indicator during in-flight POSTs + SAM candidate status
+    assert 'id="busyBadge"' in html and "busyPosts" in src
+    assert "Computing candidates (SAM)" in src

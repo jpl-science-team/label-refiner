@@ -1,13 +1,25 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>RECLAIM v3 — Human Verification</title>
-<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="v3.css"></head>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="v3.css"><style>
+.cvwrap{position:relative;display:inline-block;line-height:0}
+.loadOverlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(17,24,39,.55);color:#f9fafb;font-size:18px;border-radius:4px;pointer-events:none}
+.loadOverlay.hidden{display:none}
+.spinner{width:22px;height:22px;border:3px solid #9ca3af;border-top-color:#f9fafb;border-radius:50%;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#candStatus{color:#fcd34d;margin:4px 0}
+.rotRow{margin:4px 0}.rotRow button{padding:3px 7px}.editValsLine{margin-top:4px;font-family:ui-monospace,monospace}
+#busyBadge{background:#b45309}
+body.busy{cursor:progress}
+.miniSpin{display:inline-block;width:11px;height:11px;border:2px solid #9ca3af;border-top-color:#fcd34d;border-radius:50%;animation:spin .9s linear infinite;vertical-align:-1px;margin-right:5px}
+</style>
+</head>
 <body>
 <header class="top">
   <div class="title">&#9678; RECLAIM v3 <span class="muted">· human verification</span></div>
   <div class="right"><span id="bucketBadge" class="badge"></span><span id="modeBadge" class="badge"></span>
     <span id="armBadge" class="badge hidden"></span>
     <span id="blindBadge" class="badge warn hidden">BLINDED REFERENCE — point-free initial view · proposals hidden</span>
-    <span id="policyBadge" class="badge gray"></span><span id="noAuto" class="badge gray">auto-accept: OFF</span></div>
+    <span id="policyBadge" class="badge gray"></span><span id="noAuto" class="badge gray">auto-accept: OFF</span><span id="busyBadge" class="badge hidden" role="status" aria-live="polite"><span class="miniSpin"></span>Saving…</span></div>
 </header>
 <div id="canonBanner" class="canon"></div>
 <main class="layout">
@@ -25,7 +37,8 @@
       <label class="small dev prop-only"><input type="checkbox" id="showProp" checked> proposals</label>
       <label class="small blind"><input type="checkbox" id="toggleRefPoints"> Show original COWC points (completeness audit)</label>
       <label class="small">zoom <input type="range" id="zoom" min="1" max="5" step="0.5" value="1"></label></div>
-    <canvas id="cv" width="800" height="800"></canvas>
+    <div class="cvwrap"><canvas id="cv" width="800" height="800"></canvas>
+      <div id="tileLoading" class="loadOverlay" role="status" aria-live="polite"><span class="spinner"></span><span id="tileLoadingText">Loading tile…</span></div></div>
     <div class="bar">
       <button id="addMissing" title="+ : drag along a missed vehicle's long axis">+ Add missing vehicle</button>
       <button id="completeTile" title="Every vehicle has a decision and every missed vehicle was added">Tile complete ✓</button>
@@ -37,6 +50,7 @@
     <h3>Vehicle <span id="vTitle"></span> <span id="vStatus" class="chip"></span></h3>
     <div id="vInfo" class="small muted"></div>
     <div id="candBox" class="dev prop-only"><div class="small"><b>Candidates</b> (ranked by NeuralRankerV3; logistic p shown for reference — never auto-accepted)</div>
+      <div id="candStatus" class="small hidden" role="status" aria-live="polite"><span class="miniSpin"></span><span id="candStatusText"></span></div>
       <table id="candTbl" class="ctbl"></table></div>
     <div class="btns dev">
       <button data-d="approve_candidate" class="prop-only" title="A">Approve shown (A)</button>
@@ -51,8 +65,11 @@
       <button data-d="mark_duplicate" title="D">Duplicate dot (D)</button>
       <button data-d="not_vehicle" title="N">Not a vehicle (N)</button>
       <button data-d="uncertain" title="U">Uncertain (U)</button></div>
-    <div id="editBox" class="edit hidden"><b>Editing</b> — drag along the car's long axis (front→back) on the image; W/S length, Z/X width,
-      Q/E rotate, arrows move (Shift = fine). <span id="editVals"></span>
+    <div id="editBox" class="edit hidden"><b>Editing</b> — drag from one end of the vehicle to the other to place the box. Then drag
+      <b>inside</b> the box to move it, the <span style="color:#f472b6">pink knob</span> past the front edge to rotate (Shift = 1° steps),
+      and the white edge handles to change length/width. Keys: [ / ] rotate ∓1° (Shift 5°), arrows or A/D move 1 px, W/S length, Z/X width, Q/E rotate.
+      <div class="editValsLine">Box: <span id="editVals"></span></div>
+      <div class="rotRow">Rotate <button data-rot="-5">−5°</button> <button data-rot="-1">−1°</button> <button data-rot="1">+1°</button> <button data-rot="5">+5°</button></div>
       <div><button id="saveEdit" class="primary">Save (Enter)</button> <button id="cancelEdit">Cancel (Esc)</button></div></div>
     <div id="msg" class="small"></div>
   </aside>
