@@ -425,7 +425,7 @@ $("toggleRefPoints").onchange = async e => {
 $("zoom").oninput = e => { zoom = parseFloat(e.target.value); render(); };
 document.querySelectorAll("button[data-d]").forEach(b => b.onclick = () => decide(b.dataset.d));
 $("startEdit").onclick = () => startEdit("edit");
-$("startRef").onclick = () => startEdit(sel !== null && showRefPoints ? "ref" : "indep_ref");
+$("startRef").onclick = () => startEdit("indep_ref");   // R always adds a NEW independent box; editing a selected box is M only
 $("editBlindBox").onclick = () => startEdit("edit");
 $("addMissing").onclick = () => startEdit(T && T.blinded ? "indep_ref" : "add");
 document.querySelectorAll("button[data-rot]").forEach(b => b.onclick = () => { if (!edit) return; edit[4] += parseFloat(b.dataset.rot) * Math.PI / 180; showEditVals(); render(); });
@@ -462,7 +462,7 @@ addEventListener("keydown", e => {
   }
   const k = e.key.toLowerCase();
   if (T && T.blinded) {
-    if (k === "r") return startEdit(sel !== null && showRefPoints ? "ref" : "indep_ref");
+    if (k === "r") return startEdit("indep_ref");   // never overwrite sel, even with COWC points shown
     if (k === "m") return startEdit("edit");
     if (k === "d") return decide("mark_duplicate"); if (k === "n") return decide("not_vehicle"); if (k === "u") return decide("uncertain");
   } else {
