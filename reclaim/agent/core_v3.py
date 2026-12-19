@@ -676,6 +676,11 @@ class AgentV3:
         r = self.status.get((tid, i))
         return r is not None
 
+    def _active_box(self, tid, i):
+        r = self.status.get((tid, i))
+        return bool(r is not None and r.get("final_obb") is not None
+                    and r.get("decision") not in ("not_vehicle", "mark_duplicate", "duplicate"))
+
     def tiles_ranked(self, order=ACQ.DEFAULT_STRATEGY):
         if order not in ACQ.STRATEGIES:
             raise ValueError("order must be one of " + ", ".join(ACQ.STRATEGIES))
@@ -699,6 +704,9 @@ class AgentV3:
                 row = {"tile_id": tid, "name": t["name"], "city": t["city"], "source_image": t["source_image"], "partition": t["partition"],
                        "n": len(vis), "decided": done, "complete": tid in self.complete,
                        "score": round(max([sc.get(u, 0.0) for u in unv] or [-1.0]), 6)}
+                # Active saved boxes (final_obb present and not removed as not_vehicle / duplicate), matching the
+                # GUI blindedBoxCount definition, so inactive blinded tiles report saved boxes rather than decided objects.
+                row["active_boxes"] = sum(1 for i in vis if self._active_box(tid, i))
                 if not self.blinded:
                     row["f_known"] = sum(1 for i in vis if self.oid(tid, i) in self.fcache)
                     row["flagged_unverified"] = sum(1 for i in vis if not self._decided(tid, i) and self.fcache.get(self.oid(tid, i), (0,))[0] >= 0.5)

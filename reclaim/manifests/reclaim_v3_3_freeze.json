@@ -1,6 +1,6 @@
 {
   "version": "reclaim-v3.3-audit-amendment",
-  "written": "2026-12-18 11:03:34 -0500",
+  "written": "2026-12-18 21:36:41 -0500",
   "authorized_by": "pt665u",
   "amends": {
     "manifest": "manifests/reclaim_v3_2_freeze.json",
@@ -95,9 +95,9 @@
     "proposed_protocol_pending_approval": "Prefer a separate blinded annotator on the 18 arm tiles; if unavailable, run a blinded repeat-reference pass with >=7-day washout interval and explicit memory-bias disclosure while preserving the 18-tile allocation."
   },
   "code_sha256": {
-    "agent/core_v3.py": "9efbbd2d7c76e290d1b35ac72af17c584681338d2c40c7c8321f0b04d0727fcf",
+    "agent/core_v3.py": "d39190c30b3c1946ce839650cbe4166e2b42c2de6300767e0f90f8a947d81ce6",
     "gui/server_v3.py": "fe85ed12c21d97dd186aa3a297e79e9b1388d0c57ac853637a4a981fce16d7fd",
-    "gui/static/v3.js": "8db72ba628f59403e551306c557ee08ae339193540e3e2b5a69b5a00d398225c",
+    "gui/static/v3.js": "73337d59795d0b06ec9f57327f6272826929bf3a9a6d6e518561628716dce453",
     "evaluation/complete_image.py": "2724f9ed73090523734ddb4cd9d9e44dc6129c71cfeeac23a187c0ffbac63631",
     "evaluation/log_integrity.py": "16c30a0db2b8e1cced23e748ccef41ed5fb9d2eafa65845dd54ee68aa21b8e0b",
     "evaluation/timing_v3.py": "39ad63f0253672524d21df5785e500dea408e12dc3f1ad59044af21b56259752",

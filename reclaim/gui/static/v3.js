@@ -11,7 +11,32 @@ function setBusy(on) {
   busyPosts = Math.max(0, busyPosts + (on ? 1 : -1)); const b = busyPosts > 0;
   document.body.classList.toggle("busy", b);
   document.querySelectorAll("button[data-d], #saveEdit, #completeTile, #addMissing, #nextTile, #startEdit, #startRef, #editBlindBox, button[data-rot]").forEach(btn => { btn.disabled = b; });
+  updateNavLock();
   const el = $("busyBadge"); if (el) el.classList.toggle("hidden", !b);
+}
+// v3.3.6 navigation guard: sidebar tile rows are locked while a save/decision POST is in flight or a tile is loading,
+// so a delayed save response can never land after the annotator has switched tiles.
+let tileLoadInFlight = false;
+function navLocked() { return busyPosts > 0 || tileLoadInFlight; }
+function updateNavLock() {
+  const locked = navLocked();
+  document.querySelectorAll("#tileList li").forEach(li => { li.classList.toggle("navlocked", locked); li.setAttribute("aria-disabled", locked ? "true" : "false"); li.style.opacity = locked ? "0.5" : ""; li.style.pointerEvents = locked ? "none" : ""; });
+}
+const NAV_BUSY_MSG = "Wait for current save to finish before switching tiles";
+const NAV_EDIT_MSG = "Save (Enter) or cancel (Esc) your current box before switching tiles";
+// Returns true (and explains why) when switching to another tile must be refused.
+function navBlocked(tid) {
+  if (navLocked()) { msg(tileLoadInFlight && busyPosts === 0 ? "Wait for the current tile to finish loading before switching tiles" : NAV_BUSY_MSG, true); return true; }
+  if (editKind !== null && T && tid !== T.tile_id) { msg(NAV_EDIT_MSG, true); return true; }
+  return false;
+}
+// Async response identity: a tile-scoped response may update T only if no newer tile navigation started
+// and the response belongs to the tile currently displayed.
+function staleResponse(reqNavSeq, reqTileId, r) {
+  if (reqNavSeq !== tileNavSeq) return true;
+  if (reqTileId !== (T && T.tile_id)) return true;
+  if (r && r.tile && r.tile.tile_id !== (T && T.tile_id)) return true;
+  return false;
 }
 async function api(path, body) {
   const opt = {headers: {"X-Reclaim-Token": TOKEN}};
@@ -27,7 +52,7 @@ async function apiInner(path, opt) {
 }
 let S = null, tiles = [], T = null, img = null, sel = null, C = null, shownIdx = null, edit = null, editKind = null, zoom = 1;
 let showRefPoints = false;
-let openSeq = 0; let candSeq = 0;   // candidate request counter; a stale candidate response never overwrites a newer selection   // increments per openTile call; stale responses from an earlier click are ignored
+let openSeq = 0; let tileNavSeq = 0; let candSeq = 0;   // tileNavSeq: monotonic tile-navigation counter; responses captured under an older value are stale   // candidate request counter; a stale candidate response never overwrites a newer selection   // increments per openTile call; stale responses from an earlier click are ignored
 // v3.3.1 non-overlapping interval timing state machine (monotonic performance.now()).
 // Every millisecond of wall-clock time belongs to EXACTLY ONE of 4 mutually exclusive workflow buckets:
 //   1. human_active (split into human_decision_ms vs human_editing_ms, never double-counted)
@@ -100,6 +125,7 @@ function _consumeTiming() {
     system_overhead_ms: p.system_overhead_ms,
     idle_break_ms: p.idle_break_ms,
     wall_elapsed_ms: Math.max(0, now - _tclk.segmentWallStart),
+    _segmentWallStart: _tclk.segmentWallStart,
   };
   p.human_decision_ms = 0; p.human_editing_ms = 0; p.blocking_wait_ms = 0; p.system_overhead_ms = 0; p.idle_break_ms = 0;
   _tclk.segmentWallStart = now;
@@ -112,6 +138,8 @@ function _restoreTiming(snap) {
   p.blocking_wait_ms += snap.blocking_wait_ms;
   p.system_overhead_ms += snap.system_overhead_ms;
   p.idle_break_ms += snap.idle_break_ms;
+  // Restore the wall-clock segment start too, so wall_elapsed_ms of the failed attempt is not lost on retry.
+  if (snap._segmentWallStart !== undefined) _tclk.segmentWallStart = snap._segmentWallStart;
 }
 function _formatTiming(snap) {
   const td = Math.round(snap.human_decision_ms * 100) / 100;
@@ -193,6 +221,25 @@ function blindedBoxCount(tile) {
   return tile.objects.filter(o => o.decision && o.final_obb && o.decision !== "not_vehicle" && o.decision !== "mark_duplicate" && o.decision !== "duplicate").length;
 }
 function boxWord(n) { return n + (n === 1 ? " box" : " boxes"); }
+// Blinded mode: an object is selectable only if it is an active saved box (same definition as blindedBoxCount).
+// Hidden COWC points (overlay off) and undecided/removed objects are never selectable via Tab, clicks or select().
+function isActiveSavedBox(o) {
+  return Boolean(o && o.decision && o.final_obb && o.decision !== "not_vehicle" && o.decision !== "mark_duplicate" && o.decision !== "duplicate");
+}
+function selectableObjects(tile) {
+  if (!tile) return [];
+  if (tile.blinded) return tile.objects.filter(isActiveSavedBox).map(o => o.obj);
+  return tile.work_order;
+}
+function blindedSelectable(tile, i) {
+  if (!tile || !tile.blinded) return true;
+  const o = tile.objects.find(x => x.obj === i);
+  if (!o) return false;
+  if (isActiveSavedBox(o)) return true;
+  // With the audit overlay ON, visible original COWC points may still be clicked for audit decisions (D/N);
+  // M itself only ever edits active saved boxes (see startEdit). With the overlay OFF nothing else is selectable.
+  return Boolean(showRefPoints);
+}
 function tileProgText(done) {
   if (T && T.blinded) return boxWord(blindedBoxCount(T)) + (done && T.complete ? " ✓" : "");
   return T.decided + "/" + T.n + (done && T.complete ? " ✓" : "");
@@ -200,7 +247,7 @@ function tileProgText(done) {
 function queueProgText(t) {
   if (S && S.blinded) {
     // Queue rows carry no per-object data; t.decided counts decided objects. For the open tile use its exact active boxes.
-    const n = (T && T.blinded && T.tile_id === t.tile_id) ? blindedBoxCount(T) : t.decided;
+    const n = (T && T.blinded && T.tile_id === t.tile_id) ? blindedBoxCount(T) : (t.active_boxes !== undefined ? t.active_boxes : t.decided);
     return boxWord(n) + (t.complete ? " ✓" : "");
   }
   return t.decided + "/" + t.n + (t.complete ? " ✓" : "");
@@ -214,11 +261,19 @@ async function loadQueue() {
   for (const t of tiles) {
     const li = document.createElement("li"); li.className = (t.complete ? "done " : "") + (T && T.tile_id === t.tile_id ? "cur" : "");
     li.innerHTML = "<span class='n'>" + t.name + "</span><span class='s'>" + queueProgText(t) + "</span>";
-    li.onclick = () => openTile(t.tile_id); ol.appendChild(li);
+    li.onclick = () => { if (navBlocked(t.tile_id)) return; openTile(t.tile_id); }; ol.appendChild(li);
   }
   } finally { _leaveOverhead(); }
+  updateNavLock();
 }
 async function openTile(tid) {
+  if (T && navBlocked(tid)) return;
+  const navSeq = ++tileNavSeq;
+  tileLoadInFlight = true; updateNavLock();
+  try { await openTileGuarded(tid); }
+  finally { if (navSeq === tileNavSeq) { tileLoadInFlight = false; updateNavLock(); } }
+}
+async function openTileGuarded(tid) {
   const seq = ++openSeq;
   setTileLoading(true, "Loading tile…");
   edit = null; editKind = null; C = null; shownIdx = null; $("editBox").classList.add("hidden");
@@ -253,6 +308,9 @@ async function openTileInner(tid, seq) {
   if (sel !== null) await select(sel); else { $("vTitle").textContent = T.blinded ? "(point-free)" : ""; $("vStatus").textContent = ""; $("vInfo").textContent = T.blinded ? "Point-free independent reference view. Press R to draw an independent box anywhere on the tile, or toggle COWC points after boxing to audit completeness." : ""; render(); }
 }
 async function select(i) {
+  if (!T) return;
+  if (T.blinded && !blindedSelectable(T, i)) { msg("Only saved boxes can be selected in blinded mode. Press R to draw a new box.", true); return; }
+  const reqNavSeq = tileNavSeq, reqTileId = T.tile_id;
   sel = i; edit = null; editKind = null; _syncState(); $("editBox").classList.add("hidden"); C = null; shownIdx = null;
   const o = T.objects.find(x => x.obj === i); if (!o) return;
   $("vTitle").textContent = "#" + i + " (" + o.point_source + ")"; $("vStatus").textContent = o.decision || "undecided";
@@ -263,7 +321,7 @@ async function select(i) {
     const cseq = ++candSeq; setCandStatus("Computing candidates (SAM)…");
     $("candTbl").innerHTML = "<tr><td>Computing candidates (SAM)… (first vehicle on a cold start can take ~20 s while SAM loads)</td></tr>";
     _enterBlockingWait();
-    try { const cc = await api("/api/v3/candidates?tile=" + encodeURIComponent(T.tile_id) + "&obj=" + i); if (cseq !== candSeq || sel !== i) return; C = cc; shownIdx = C.rank_neural[0]; drawCands(); render(); }
+    try { const cc = await api("/api/v3/candidates?tile=" + encodeURIComponent(T.tile_id) + "&obj=" + i); if (cseq !== candSeq || sel !== i || staleResponse(reqNavSeq, reqTileId, null)) return; C = cc; shownIdx = C.rank_neural[0]; drawCands(); render(); }
     catch (e) { if (cseq === candSeq) msg(e.message, true); }
     finally { _leaveBlockingWait(); if (cseq === candSeq) setCandStatus(""); }
   }
@@ -278,11 +336,15 @@ function drawCands() {
   });
 }
 async function decide(d) {
-  if (!T || sel === null) return;
+  if (!T || sel === null || tileLoadInFlight) return;
+  if (T.blinded && !blindedSelectable(T, sel)) { msg("Click a saved box first", true); return; }
+  const reqNavSeq = tileNavSeq, reqTileId = T.tile_id;
   const body = {tile: T.tile_id, obj: sel, decision: d};
   if (d === "approve_candidate" && C && shownIdx !== null) body.action = C.actions[shownIdx];
   try {
-    const r = await postWithTiming("/api/v3/decide", body); T = r.tile; $("tileProg").textContent = tileProgText(false);
+    const r = await postWithTiming("/api/v3/decide", body);
+    if (staleResponse(reqNavSeq, reqTileId, r)) { try { await loadQueue(); } catch (_) {} return; }
+    T = r.tile; $("tileProg").textContent = tileProgText(false);
     msg("Logged " + d + " (seq " + r.seq + ")");
     if (T.work_order.length && !T.blinded) await select(T.work_order[0]); else { render(); await loadQueue(); }
   } catch (e) { msg(e.message, true); }
@@ -290,9 +352,11 @@ async function decide(d) {
 function startEdit(kind) {
   if (!T) return;
   if (S && S.protocol_arm === "binary_verification") { msg("Geometry editing is disabled in the binary_verification protocol arm.", true); return; }
+  if (tileLoadInFlight) { msg("Wait for the current tile to finish loading", true); return; }
   _settleClock(); editKind = kind; _syncState();
   const o = sel !== null ? T.objects.find(x => x.obj === sel) : null;
   if (kind === "edit") {
+    if (T.blinded && (sel === null || !isActiveSavedBox(o))) { editKind = null; _syncState(); msg("Click a saved box first, then press M to edit it", true); return; }
     if (sel === null || !o) { editKind = null; _syncState(); msg(T.blinded ? "Click a saved box first, then press M to edit it" : "Select a vehicle first, then press M to edit it", true); return; }
     const base = o.final_obb || (C && shownIdx !== null ? C.obbs[shownIdx] : o.original_obb);
     edit = base ? base.slice() : null;
@@ -303,16 +367,22 @@ function startEdit(kind) {
 function showEditVals() { $("editVals").textContent = edit ? (edit[2].toFixed(1) + " × " + edit[3].toFixed(1) + " px @ " + (((edit[4] * 180 / Math.PI) % 360 + 360) % 360).toFixed(1) + "°") : "drag from one end of the vehicle to the other"; }
 async function saveEdit() {
   if (!edit) return msg("Drag along the car first", true);
+  if (!T || tileLoadInFlight) return msg("Wait for the current tile to finish loading", true);
+  const reqNavSeq = tileNavSeq, reqTileId = T.tile_id;
+  const stale = r => staleResponse(reqNavSeq, reqTileId, r);
   try {
     if (editKind === "indep_ref") {
       const r = await postWithTiming("/api/v3/add_independent_ref", {tile: T.tile_id, obb: edit});
+      if (stale(r)) { try { await loadQueue(); } catch (_) {} return; }
       T = r.tile; msg("Saved independent reference box #" + r.obj + " (" + r.annotation_phase + ")");
     } else if (editKind === "add") {
       const r = await postWithTiming("/api/v3/add_missing", {tile: T.tile_id, obb: edit});
+      if (stale(r)) { try { await loadQueue(); } catch (_) {} return; }
       T = r.tile; msg("Added missing vehicle #" + r.obj);
     } else {
       const d = T.blinded ? "reference_obb" : "manual_correction";
       const r = await postWithTiming("/api/v3/decide", {tile: T.tile_id, obj: sel, decision: d, obb: edit});
+      if (stale(r)) { try { await loadQueue(); } catch (_) {} return; }
       T = r.tile; msg("Saved " + d + " (seq " + r.seq + ")");
     }
     edit = null; editKind = null; _syncState(); $("editBox").classList.add("hidden"); $("mode").textContent = "";
@@ -372,7 +442,7 @@ function canvasPoint(e) {
   return fromS((e.clientX - r.left) * $("cv").width / r.width, (e.clientY - r.top) * $("cv").height / r.height);
 }
 $("cv").onpointerdown = e => {
-  if (!T || busyPosts > 0) return;
+  if (!T || busyPosts > 0 || tileLoadInFlight) return;
   const p = canvasPoint(e);
   if (editKind) {
     const hit = hitEditHandle(p);
@@ -389,7 +459,7 @@ $("cv").onpointerdown = e => {
     // Clicking anywhere inside a saved box selects it (smallest containing box wins when boxes overlap)
     let bestArea = Infinity;
     for (const o of T.objects) {
-      if (o.final_obb && insideObb(o.final_obb, p)) { const area = o.final_obb[2] * o.final_obb[3]; if (area < bestArea) { bestArea = area; best = o.obj; } }
+      if (isActiveSavedBox(o) && insideObb(o.final_obb, p)) { const area = o.final_obb[2] * o.final_obb[3]; if (area < bestArea) { bestArea = area; best = o.obj; } }
     }
   }
   if (best !== null) select(best);
@@ -433,8 +503,11 @@ $("orderSel").onchange = loadQueue; $("showOrig").onchange = render; $("showProp
 $("toggleRefPoints").onchange = async e => {
   if (!T || !T.blinded) return;
   const vis = Boolean(e.target.checked);
+  if (tileLoadInFlight) { e.target.checked = showRefPoints; return; }
+  const reqNavSeq = tileNavSeq, reqTileId = T.tile_id;
   try {
     const r = await postWithTiming("/api/v3/overlay_event", {tile: T.tile_id, visible: vis});
+    if (staleResponse(reqNavSeq, reqTileId, r)) { try { await loadQueue(); } catch (_) {} return; }
     T = r.tile; showRefPoints = vis;
     msg((vis ? "Original COWC points shown for completeness audit" : "Original COWC points hidden") + " (logged seq " + r.seq + ", pre-overlay boxes: " + r.n_boxes_before_overlay + ")");
     render();
@@ -448,7 +521,7 @@ $("editBlindBox").onclick = () => startEdit("edit");
 $("addMissing").onclick = () => startEdit(T && T.blinded ? "indep_ref" : "add");
 document.querySelectorAll("button[data-rot]").forEach(b => b.onclick = () => { if (!edit) return; edit[4] += parseFloat(b.dataset.rot) * Math.PI / 180; showEditVals(); render(); });
 $("saveEdit").onclick = saveEdit; $("cancelEdit").onclick = () => { edit = null; editKind = null; _syncState(); $("editBox").classList.add("hidden"); $("mode").textContent = ""; render(); };
-$("completeTile").onclick = async () => { try { const r = await postWithTiming("/api/v3/complete_tile", {tile: T.tile_id, allow_point_free: Boolean(T && T.blinded)}); T = r.tile; msg("Tile complete ✓"); await loadQueue(); } catch (e) { msg(e.message, true); } };
+$("completeTile").onclick = async () => { if (!T || tileLoadInFlight) return; const reqNavSeq = tileNavSeq, reqTileId = T.tile_id; try { const r = await postWithTiming("/api/v3/complete_tile", {tile: T.tile_id, allow_point_free: Boolean(T && T.blinded)}); if (staleResponse(reqNavSeq, reqTileId, r)) { try { await loadQueue(); } catch (_) {} return; } T = r.tile; msg("Tile complete ✓"); await loadQueue(); } catch (e) { msg(e.message, true); } };
 function nextUnfinishedTile() {
   if (!tiles.length) return null;
   const i = T ? tiles.findIndex(t => t.tile_id === T.tile_id) : -1, n = tiles.length;
@@ -463,7 +536,7 @@ async function goNextUnfinished() {
 $("nextTile").onclick = () => goNextUnfinished();
 addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
-  if (busyPosts > 0 && e.key !== "Shift") return;   // a save/decision is in flight: ignore repeated keys
+  if ((busyPosts > 0 || tileLoadInFlight) && e.key !== "Shift") return;   // a save/decision is in flight or a tile is loading: ignore repeated keys
   if (editKind) {
     if (e.key === "Enter") return saveEdit();
     if (e.key === "Escape") return $("cancelEdit").click();
@@ -491,7 +564,7 @@ addEventListener("keydown", e => {
     if (k === "d") return decide("mark_duplicate"); if (k === "n") return decide("not_vehicle"); if (k === "q") return decide("quarantine");
   }
   if (e.key === "+" || e.key === "=") return startEdit(T && T.blinded ? "indep_ref" : "add");
-  if (e.key === "Tab" && T) { e.preventDefault(); const wo = T.work_order; if (wo.length) select(wo[(wo.indexOf(sel) + 1) % wo.length]); } });
+  if (e.key === "Tab" && T) { e.preventDefault(); const wo = selectableObjects(T); if (wo.length) select(wo[(wo.indexOf(sel) + 1) % wo.length]); else if (T.blinded) msg("No saved boxes to select yet. Press R to draw a box."); } });
 (async () => { _enterOverhead(); try { S = await api("/api/v3/session"); $("bucketBadge").textContent = S.bucket + " · " + S.round_id + "/" + S.pass_id; $("modeBadge").textContent = S.session_mode;
   if (S.protocol_arm && S.protocol_arm !== "standard") { $("armBadge").textContent = "arm: " + S.protocol_arm + (S.arm_half ? " (half " + S.arm_half + ", session " + S.session_order_index + "/6, frozen v3_init)" : " (frozen v3_init)"); $("armBadge").classList.remove("hidden"); }
   const C0 = S.canonical; $("canonBanner").textContent = "CANONICAL PARTITION: " + C0.canonical_partition + "  ·  allowed source mosaics: " + C0.allowed_source_mosaics.join(", ")
