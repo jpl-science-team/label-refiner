@@ -1,10 +1,10 @@
 {
   "version": "reclaim-v3.3-audit-amendment",
-  "written": "2026-12-18 21:36:41 -0500",
+  "written": "2026-12-19 10:26:30 -0500",
   "authorized_by": "pt665u",
   "amends": {
     "manifest": "manifests/reclaim_v3_2_freeze.json",
-    "sha256": "961a2b5c187caeb2b961ee14c24fe9fc93d1d5316e9b77350eeda5bec2c4988e",
+    "sha256": "330f356307e70325306a7d93ad6c72d0fbcd20ae7873c366c6aaa2d5eaa7edfe",
     "frozen_hypotheses_unchanged": true,
     "frozen_thresholds_unchanged": true,
     "stop_criteria_unchanged": true
@@ -97,7 +97,7 @@
   "code_sha256": {
     "agent/core_v3.py": "d39190c30b3c1946ce839650cbe4166e2b42c2de6300767e0f90f8a947d81ce6",
     "gui/server_v3.py": "fe85ed12c21d97dd186aa3a297e79e9b1388d0c57ac853637a4a981fce16d7fd",
-    "gui/static/v3.js": "73337d59795d0b06ec9f57327f6272826929bf3a9a6d6e518561628716dce453",
+    "gui/static/v3.js": "c909a80cf4bc153e4b15c6f424d89a56b83f0b5c24ce1ed8efcf3f5ae4aa426f",
     "evaluation/complete_image.py": "2724f9ed73090523734ddb4cd9d9e44dc6129c71cfeeac23a187c0ffbac63631",
     "evaluation/log_integrity.py": "16c30a0db2b8e1cced23e748ccef41ed5fb9d2eafa65845dd54ee68aa21b8e0b",
     "evaluation/timing_v3.py": "39ad63f0253672524d21df5785e500dea408e12dc3f1ad59044af21b56259752",

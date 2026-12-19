@@ -270,36 +270,60 @@ async function openTile(tid) {
   if (T && navBlocked(tid)) return;
   const navSeq = ++tileNavSeq;
   tileLoadInFlight = true; updateNavLock();
-  try { await openTileGuarded(tid); }
+  try { await openTileGuarded(tid, navSeq); }
   finally { if (navSeq === tileNavSeq) { tileLoadInFlight = false; updateNavLock(); } }
 }
-async function openTileGuarded(tid) {
+async function openTileGuarded(tid, navSeq) {
   const seq = ++openSeq;
-  setTileLoading(true, "Loading tile…");
-  edit = null; editKind = null; C = null; shownIdx = null; $("editBox").classList.add("hidden");
-  try { await openTileInner(tid, seq); }
-  catch (e) { if (seq === openSeq) { setTileLoading(false); msg("Could not open tile: " + (e && e.message ? e.message : e) + " - click the tile in the list to retry", true); } }
+  const navSeqOfLoad = navSeq !== undefined ? navSeq : tileNavSeq;
+  setTileLoading(true, "Loading tile\u2026");
+  // v3.3.7 atomic tile navigation: nothing about the displayed tile (T, img, sel, overlay, edit/candidate state,
+  // DOM labels) changes until BOTH the new tile metadata AND its decoded image are ready. If either fails, the
+  // previous tile stays displayed and stays the annotation target.
+  try { await openTileInner(tid, seq, navSeqOfLoad); }
+  catch (e) {
+    if (seq !== openSeq) return;
+    setTileLoading(false);
+    const why = e && e.message ? e.message : String(e);
+    const prefix = e && e.tileImageError ? "Failed to load tile image: " : "Failed to load tile: ";
+    msg(prefix + why + (T ? " - still on " + T.name + "; click the tile in the list to retry (Could not open tile)"
+                         : " - no tile is loaded; click a tile in the list to retry"), true);
+  }
 }
-async function openTileInner(tid, seq) {
+function tileImageError(m) { const e = new Error(m); e.tileImageError = true; return e; }
+// Fetch + decode a tile image into a detached Image that is NOT assigned to the displayed img.
+async function loadTileImage(tid) {
+  let b;
+  try { b = await api("/api/v3/image?tile=" + encodeURIComponent(tid)); }
+  catch (e) { throw tileImageError(e && e.message ? e.message : String(e)); }
+  if (!(b instanceof Blob) || !b.type.startsWith("image/")) throw tileImageError("tile image request did not return an image");
+  const url = URL.createObjectURL(b);
+  const im = new Image();  // nextImg: detached image, committed only after metadata + decode succeed
+  try {
+    await new Promise((res, rej) => { im.onload = () => res();
+      im.onerror = () => rej(tileImageError("tile image could not be decoded")); im.src = url; });
+    if (typeof im.decode === "function") {
+      try { await im.decode(); } catch (_) { throw tileImageError("tile image could not be decoded"); }
+    }
+  } finally { URL.revokeObjectURL(url); }
+  if (!(im.naturalWidth > 0 && im.naturalHeight > 0)) throw tileImageError("tile image could not be decoded");
+  return im;
+}
+async function openTileInner(tid, seq, navSeqOfLoad) {
   _enterOverhead();
   try {
-  const tv = await api("/api/v3/tile?tile=" + encodeURIComponent(tid));
-  if (seq !== openSeq) return;
-  T = tv;
+  const nextTile = await api("/api/v3/tile?tile=" + encodeURIComponent(tid));
+  if (seq !== openSeq || navSeqOfLoad !== tileNavSeq) return;
+  const nextImg = await loadTileImage(tid);
+  if (seq !== openSeq || navSeqOfLoad !== tileNavSeq) return;
+  // Atomic commit: metadata and image both loaded and this navigation is still the newest one.
+  T = nextTile; img = nextImg;
+  edit = null; editKind = null; C = null; shownIdx = null; $("editBox").classList.add("hidden");
   if (T.blinded) {
-    // Always open point-free unless already toggled ON in this session log
+    // Always open point-free unless already toggled ON in this session log (server field: overlay_visible)
     showRefPoints = Boolean(T.overlay_visible);
     $("toggleRefPoints").checked = showRefPoints;
   }
-  const b = await api("/api/v3/image?tile=" + encodeURIComponent(tid));
-  if (seq !== openSeq) return;
-  if (!(b instanceof Blob) || !b.type.startsWith("image/")) throw new Error("tile image request did not return an image");
-  const url = URL.createObjectURL(b);
-  try {
-    img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im);
-      im.onerror = () => rej(new Error("tile image could not be decoded")); im.src = url; });
-  } finally { URL.revokeObjectURL(url); }
-  if (seq !== openSeq) return;
   $("tileName").textContent = T.name; $("tileProg").textContent = tileProgText(true);
   $("tileCond").textContent = T.imaging_condition;
   sel = T.blinded ? null : (T.work_order[0] !== undefined ? T.work_order[0] : (T.objects[0] ? T.objects[0].obj : null));

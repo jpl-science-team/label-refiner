@@ -301,3 +301,135 @@ def test_real_browser_failed_post_restores_wall_elapsed(tmp_path):
         assert t["wall_elapsed_ms"] + 50 >= comp, (t["wall_elapsed_ms"], comp)
     finally:
         b.close()
+
+
+def test_atomic_tile_navigation_wiring():
+    js = (ROOT / "gui/static/v3.js").read_text(encoding="utf-8")
+    assert "const nextTile = await api(\"/api/v3/tile?tile=\" + encodeURIComponent(tid));" in js
+    assert "const nextImg = await loadTileImage(tid);" in js
+    assert "T = nextTile; img = nextImg;" in js
+    assert "T = tv;" not in js
+
+
+_STATE_JS = """JSON.stringify({tid: T && T.tile_id, name: T && T.name, dom: document.getElementById('tileName').textContent,
+    prog: document.getElementById('tileProg').textContent, w: img ? img.naturalWidth : 0, h: img ? img.naturalHeight : 0,
+    same: img === window.__imgA, loading: tileLoadInFlight, overlay: _tclk.overheadDepth, objs: T ? JSON.stringify(T.objects) : null,
+    msg: document.getElementById('msg').textContent, loadingHidden: document.getElementById('tileLoading').classList.contains('hidden'),
+    unlocked: Array.from(document.querySelectorAll('#tileList li')).every(li => li.getAttribute('aria-disabled') !== 'true')})"""
+
+
+def _install_tile_fetch_wrapper(b, tile_b, mode):
+    """Wrap window.fetch: Tile B /api/v3/tile metadata passes through (200); Tile B /api/v3/image fails per mode
+    ('http500' -> HTTP 500 JSON, 'corrupt' -> HTTP 200 with undecodable image/png bytes, 'ok' -> pass through)."""
+    b.js(f"""(() => {{
+      if (!window.__origFetch) window.__origFetch = window.fetch;
+      window.__imgFailMode = {mode!r}; window.__imgFailHits = 0;
+      window.fetch = async (...a) => {{
+        const u = String(a[0]);
+        if (u.includes('/api/v3/image') && u.includes(encodeURIComponent({tile_b!r})) && window.__imgFailMode !== 'ok') {{
+          window.__imgFailHits++;
+          if (window.__imgFailMode === 'http500')
+            return new Response(JSON.stringify({{error: 'injected image failure'}}), {{status: 500, headers: {{'Content-Type': 'application/json'}}}});
+          return new Response(new Blob([new Uint8Array([137,80,78,71,1,2,3,4,5,6,7,8])], {{type: 'image/png'}}), {{status: 200, headers: {{'Content-Type': 'image/png'}}}});
+        }}
+        return window.__origFetch(...a);
+      }};
+    }})()""")
+
+
+@chrome_only
+def test_real_browser_image_fetch_failure_keeps_previous_tile(tmp_path):
+    """Tile B metadata loads (200) but Tile B's image fails: the GUI must keep Tile A displayed AND targeted."""
+    import json
+    ag = _make_synth_agent("cowc_reference_utah", tmp_path)
+    b = _Browser(ag, "atomic_tok")
+    try:
+        ids = _tile_ids(b)
+        assert len(ids) >= 2
+        tile_a = b.js("T.tile_id")
+        tile_b = [t for t in ids if t != tile_a][0]
+        assert b.js("img.naturalWidth") > 0 and b.js("img.naturalHeight") > 0
+        b.add_box((200, 200, 260, 200))
+        idx_b = ids.index(tile_b)
+
+        for mode in ("http500", "corrupt"):
+            _install_tile_fetch_wrapper(b, tile_b, mode)
+            b.js("window.__imgA = img")
+            before = json.loads(b.js(_STATE_JS))
+            assert before["tid"] == tile_a and before["dom"] == before["name"]
+            if mode == "http500":
+                b.js(f"document.querySelectorAll('#tileList li')[{idx_b}].click()")
+            else:
+                b.js(f"openTile({tile_b!r})")
+            b.wait_idle()
+            time.sleep(0.2)
+            after = json.loads(b.js(_STATE_JS))
+            assert b.js("window.__imgFailHits") >= 1, "injected image failure was not hit"
+            assert after["tid"] == tile_a, (mode, "T switched to the tile whose image failed", after)
+            assert after["same"] is True and after["w"] == before["w"] > 0 and after["h"] == before["h"] > 0, (mode, after)
+            assert after["dom"] == before["dom"] and after["prog"] == before["prog"], (mode, before, after)
+            assert after["objs"] == before["objs"], mode
+            assert after["msg"].startswith("Failed to load tile image:"), (mode, after["msg"])
+            assert after["loading"] is False and after["loadingHidden"] is True and after["unlocked"] is True, (mode, after)
+            assert after["overlay"] == 0, (mode, "timing overhead depth stuck after failed load")
+            # Annotating after the failed switch must save to Tile A, never Tile B
+            n_before = len([r for r in ag.log.records if r["decision"] == "add_independent_ref"])
+            b.add_box((200, 320, 260, 320) if mode == "http500" else (200, 420, 260, 420))
+            assert b.js("T.tile_id") == tile_a
+            adds = [r for r in ag.log.records if r["decision"] == "add_independent_ref"]
+            assert len(adds) == n_before + 1, (mode, len(adds), n_before)
+            assert adds[-1]["tile_id"] == tile_a, (mode, adds[-1]["tile_id"])
+
+        # Recovery: once Tile B's image loads again, switching to Tile B works normally
+        b.js("window.__imgFailMode = 'ok'")
+        b.js(f"openTile({tile_b!r})")
+        b.wait_loaded()
+        assert b.js("T.tile_id") == tile_b
+        assert b.js("document.getElementById('tileName').textContent") == b.js("T.name")
+        assert b.js("img.naturalWidth") > 0
+    finally:
+        b.close()
+    adds = [r for r in ag.log.records if r["decision"] == "add_independent_ref"]
+    assert len(adds) == 3 and all(r["tile_id"] == adds[0]["tile_id"] for r in adds)
+
+
+@chrome_only
+def test_real_browser_initial_tile_image_failure_leaves_no_partial_tile(tmp_path):
+    """If the very first tile's image fails there is no previous tile: nothing partial may be targeted."""
+    import json
+    import threading
+    from http.server import ThreadingHTTPServer
+    from gui.server_v3 import make_handler_v3
+    ag = _make_synth_agent("cowc_reference_utah", tmp_path)
+    b = _Browser.__new__(_Browser)
+    b.ag = ag
+    b.port = _free_port()
+    b.httpd = ThreadingHTTPServer(("127.0.0.1", b.port), make_handler_v3(ag, "init_tok"))
+    threading.Thread(target=b.httpd.serve_forever, daemon=True).start()
+    b.proc, (ws, b.udir) = _launch_headless_chrome(_free_port())
+    b.cdp = _SimpleCDP(ws)
+    b.cdp.call("Page.enable"); b.cdp.call("Runtime.enable")
+    b.cdp.call("Page.addScriptToEvaluateOnNewDocument", {"source": """(() => { const of = window.fetch; window.__initFail = true;
+      window.fetch = async (...a) => { if (window.__initFail && String(a[0]).includes('/api/v3/image'))
+        return new Response(JSON.stringify({error: 'injected initial image failure'}), {status: 500, headers: {'Content-Type': 'application/json'}});
+        return of(...a); }; })()"""})
+    try:
+        b.cdp.call("Page.navigate", {"url": f"http://127.0.0.1:{b.port}/?token=init_tok"})
+        for _ in range(200):
+            if b.js("typeof tileLoadInFlight !== 'undefined' && !tileLoadInFlight && document.getElementById('msg').textContent.startsWith('Failed to load')"):
+                break
+            time.sleep(0.05)
+        st = json.loads(b.js("JSON.stringify({t: T, img: img === null, loading: tileLoadInFlight, overlay: _tclk.overheadDepth, msg: document.getElementById('msg').textContent})"))
+        assert st["t"] is None and st["img"] is True, st
+        assert st["msg"].startswith("Failed to load tile image:") and "no tile is loaded" in st["msg"], st
+        assert st["loading"] is False and st["overlay"] == 0, st
+        b.key("r"); b.draw((200, 200, 260, 200)); b.key("Enter")
+        time.sleep(0.3)
+        assert not [r for r in ag.log.records if r["decision"] == "add_independent_ref"]
+        # Retry succeeds once images load
+        b.js("window.__initFail = false")
+        b.js("openTile(tiles[0].tile_id)")
+        b.wait_loaded()
+        assert b.js("T.tile_id") == b.js("tiles[0].tile_id") and b.js("img.naturalWidth") > 0
+    finally:
+        b.close()
