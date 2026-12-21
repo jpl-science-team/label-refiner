@@ -1,0 +1,90 @@
+{
+  "project": "RECLAIM",
+  "created_local": "2026-12-17 (America/New_York)",
+  "authorized_by": "[t637u] / [t638u]",
+  "conda_env": "/workspace/miniforge3/envs/reclaim",
+  "python": "/workspace/miniforge3/envs/reclaim/bin/python",
+  "label_refiner": {
+    "path": "..",
+    "script": "scripts/refine_labels.py",
+    "git_blob": "f97997b4b2cce3b251917709c534166e218e97e5",
+    "note": "Paths relative to reclaim/. The unchanged Label Refiner on main is executed as a subprocess from the repo root; RECLAIM never edits it."
+  },
+  "sam_checkpoint": {
+    "path": "models/sam_vit_b_01ec64.pth",
+    "source": "https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth",
+    "sha256_expected": "ec2df62732614e57411cdcf32a23ffdf28910380d03139ee0f4fcbe91eb8c912",
+    "note": "Same SHA-256 as A:\\ISL-Research\\label-refiner\\models\\sam_vit_b.pth recorded in eagle-audit/refiner_benchmark/FROZEN_PARAMETERS.json"
+  },
+  "data": {
+    "eagle_tiles_json": "/workspace/ijcnn2027-inverse-geom/results/tiles.json",
+    "eagle_dev_manifest": "/workspace/ijcnn2027-inverse-geom/eagle_dev_subset_manifest.json",
+    "eagle_preserved_refiner_results": "/workspace/eagle-audit/refiner_benchmark/results/results_combined_106.csv",
+    "eagle_gt_resampled": "/workspace/eagle-audit/refiner_benchmark/inputs/gt_resampled.csv",
+    "cowc_dev_tiles": "/workspace/ijcnn2027-inverse-geom/data/cowc/images/{val_g15,val_g30,val_g60}"
+  },
+  "label_refiner_cli": {
+    "eagle25": [
+      "--car-length",
+      "21",
+      "--box-half-size",
+      "7",
+      "--two-pass",
+      "--center-on-point",
+      "--keep-axis-aligned"
+    ],
+    "eagle25_placeholder_px": [
+      21,
+      9
+    ],
+    "cowc15": [
+      "--car-length",
+      "30"
+    ],
+    "cowc30": [
+      "--car-length",
+      "15"
+    ],
+    "cowc60": [
+      "--car-length",
+      "7.5"
+    ],
+    "cowc_placeholder_px_at_15cm": 32
+  },
+  "seeds": {
+    "global": 20261217,
+    "simulation_seeds": [
+      0,
+      1,
+      2
+    ]
+  },
+  "car_physical_m": {
+    "length_range": [
+      3,
+      6.5
+    ],
+    "width_range": [
+      1.3,
+      2.6
+    ],
+    "typical": [
+      4.5,
+      1.85
+    ]
+  },
+  "agent": {
+    "max_repair_attempts": 3,
+    "quarantine_if_best_pred_below": 0.2,
+    "auto_accept_pred_threshold": 0.85
+  },
+  "gui": {
+    "host": "127.0.0.1",
+    "port": 8765
+  },
+  "repo": {
+    "path": "/workspace/label-refiner",
+    "branch": "feat/reclaim",
+    "base": "main @ 235e49ac"
+  }
+}

@@ -1,0 +1,77 @@
+{
+ "FEEDBACK_KIND": "SIMULATED FEEDBACK (oracle = EAGLE human OBBs, revealed only on query)",
+ "n_A": 403,
+ "n_B": 59,
+ "C1": {
+  "B6_minus_B0_flagged_recovery_pp": 20.0,
+  "n_flagged_tiles": 10,
+  "PASS": true
+ },
+ "C2": {
+  "dmean_iou": 0.001020096898278977,
+  "dfrac07": 0.05084745762711873,
+  "PASS": false
+ },
+ "C3": {
+  "cost_per_human_verified_B6": 1.7741935483870968,
+  "cost_per_human_verified_B4": 1.7741935483870968,
+  "ratio": 1.0,
+  "secondary_counting_auto_accepts_B6": 0.859375,
+  "secondary_ratio": 0.484375,
+  "PASS": false,
+  "note": "primary = human-verified annotations only; secondary counts transfer-gated auto-accepts"
+ },
+ "C4": {
+  "B6_r4_minus_r0": 0.033898305084745894,
+  "bootstrap_ci": [
+   -0.05775,
+   0.12
+  ],
+  "PASS": false
+ },
+ "C5": {
+  "B6_poolB_frac07_by_round": [
+   0.711864406779661,
+   0.7288135593220338,
+   0.711864406779661,
+   0.7288135593220338,
+   0.7457627118644069
+  ],
+  "nondecreasing_steps": 3,
+  "PASS": false
+ },
+ "C6": {
+  "B6_minus_B2": -0.016949152542372836,
+  "PASS": false
+ },
+ "C7": {
+  "B6_minus_B4": 0.033898305084745894,
+  "PASS": true
+ },
+ "C8": {
+  "B6_auto_accepted": 303,
+  "B6_auto_bad_q_lt_0.5": 6,
+  "rate": 0.019801980198019802,
+  "PASS": true
+ },
+ "F1": {
+  "global_best": "size_prior_clamp",
+  "n_passing_clusters": 0,
+  "PASS": false,
+  "oracle_best_of_K_success_A": 0.9007444168734491,
+  "keep_original_success_A": 0.707196029776675
+ },
+ "F2": {
+  "U_A_recovery_aware_B6": 7.0,
+  "U_A_random_B8": 4.0,
+  "U_A_uncertainty_B5": 0.0,
+  "U_max": 403,
+  "human_cost_B6_B8_B5": [
+   165.0,
+   161.33333333333334,
+   163.0
+  ],
+  "PASS": false
+ },
+ "self_improvement_supported": false
+}

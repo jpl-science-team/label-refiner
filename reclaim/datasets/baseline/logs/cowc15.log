@@ -1,0 +1,55 @@
+Car length 30px: pixel thresholds scaled x1
+Loading SAM checkpoint from: /workspace/label-refiner/reclaim/models/sam_vit_b_01ec64.pth
+SAM loaded successfully on target platform: cpu
+Reference tile: /workspace/label-refiner/reclaim/datasets/baseline/inputs/cowc15/images/cowc15__g15__Vaihingen_ISPRS_TOP_Mosaic_09cm_scaled_15cm_Gray_patch_9728_8704.png (14/22 labeled cars used)
+Extracting PerSAM target signature from SAM encoder features...
+
+=== Running PerSAM Refinement: /workspace/label-refiner/reclaim/datasets/baseline/inputs/cowc15 -> /workspace/label-refiner/reclaim/datasets/baseline/label_refiner_outputs/cowc15 ===
+    Boxes: 249 (231 sam, 0 fallback, 18 corrected), 8 flagged (contrast < 0.1)
+    Successfully processed 40 images.
+✔ Dataset processing complete: /workspace/label-refiner/reclaim/datasets/baseline/inputs/cowc15
+
+--- stderr ---
+
+Processing:   0%|          | 0/40 [00:00<?, ?it/s]
+Processing:   2%|▎         | 1/40 [00:05<03:38,  5.60s/it]
+Processing:   5%|▌         | 2/40 [00:10<03:08,  4.96s/it]
+Processing:   8%|▊         | 3/40 [00:15<03:15,  5.28s/it]
+Processing:  10%|█         | 4/40 [00:22<03:30,  5.85s/it]
+Processing:  12%|█▎        | 5/40 [00:26<03:05,  5.30s/it]
+Processing:  15%|█▌        | 6/40 [00:31<02:51,  5.04s/it]
+Processing:  18%|█▊        | 7/40 [00:40<03:30,  6.37s/it]
+Processing:  20%|██        | 8/40 [00:49<03:53,  7.28s/it]
+Processing:  22%|██▎       | 9/40 [01:03<04:50,  9.37s/it]
+Processing:  25%|██▌       | 10/40 [01:11<04:26,  8.87s/it]
+Processing:  28%|██▊       | 11/40 [01:21<04:27,  9.22s/it]
+Processing:  30%|███       | 12/40 [01:28<03:58,  8.53s/it]
+Processing:  32%|███▎      | 13/40 [01:37<03:53,  8.64s/it]
+Processing:  35%|███▌      | 14/40 [01:46<03:52,  8.96s/it]
+Processing:  38%|███▊      | 15/40 [01:55<03:37,  8.70s/it]
+Processing:  40%|████      | 16/40 [02:06<03:45,  9.39s/it]
+Processing:  42%|████▎     | 17/40 [02:13<03:24,  8.87s/it]
+Processing:  45%|████▌     | 18/40 [02:22<03:14,  8.82s/it]
+Processing:  48%|████▊     | 19/40 [02:29<02:57,  8.45s/it]
+Processing:  50%|█████     | 20/40 [02:37<02:44,  8.21s/it]
+Processing:  52%|█████▎    | 21/40 [02:45<02:34,  8.11s/it]
+Processing:  55%|█████▌    | 22/40 [02:52<02:19,  7.76s/it]
+Processing:  57%|█████▊    | 23/40 [02:59<02:07,  7.50s/it]
+Processing:  60%|██████    | 24/40 [03:06<01:59,  7.46s/it]
+Processing:  62%|██████▎   | 25/40 [03:13<01:50,  7.38s/it]
+Processing:  65%|██████▌   | 26/40 [03:20<01:40,  7.18s/it]
+Processing:  68%|██████▊   | 27/40 [03:28<01:37,  7.50s/it]
+Processing:  70%|███████   | 28/40 [03:35<01:27,  7.25s/it]
+Processing:  72%|███████▎  | 29/40 [03:43<01:22,  7.51s/it]
+Processing:  75%|███████▌  | 30/40 [03:50<01:14,  7.41s/it]
+Processing:  78%|███████▊  | 31/40 [03:58<01:06,  7.35s/it]
+Processing:  80%|████████  | 32/40 [04:05<00:58,  7.29s/it]
+Processing:  82%|████████▎ | 33/40 [04:12<00:50,  7.15s/it]
+Processing:  85%|████████▌ | 34/40 [04:18<00:40,  6.80s/it]
+Processing:  88%|████████▊ | 35/40 [04:27<00:38,  7.63s/it]
+Processing:  90%|█████████ | 36/40 [04:36<00:32,  8.07s/it]
+Processing:  92%|█████████▎| 37/40 [04:45<00:24,  8.18s/it]
+Processing:  95%|█████████▌| 38/40 [04:53<00:16,  8.18s/it]
+Processing:  98%|█████████▊| 39/40 [05:01<00:08,  8.12s/it]
+Processing: 100%|██████████| 40/40 [05:08<00:00,  7.92s/it]
+Processing: 100%|██████████| 40/40 [05:08<00:00,  7.72s/it]

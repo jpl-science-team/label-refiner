@@ -1,0 +1,84 @@
+{
+ "version": "prereg_reclaim_v2",
+ "written_before_results": "Written and committed BEFORE build_candidates_v2 / any v2 ranking or acquisition result. Only the Step-2 audit (SAM colour + coordinate conventions) ran before this file.",
+ "feedback_kind": "SIMULATED corrections: complete EAGLE human OBBs revealed per object; no real human feedback exists yet",
+ "data": {
+  "partitions": "manifests/pools_v2.json -> partitions_v2.eagle_loso (3 source-image folds) and primary_dev_eval (= fold holding out yp3x0909)",
+  "freshness": "ALL three EAGLE source images were used in v1. No result below is fresh independent validation; it is a re-used source-image-level screening. v1 Pool B results are NOT re-interpreted as validation.",
+  "sealed": "COWC Potsdam/Columbus and every EAGLE image outside the 3 authorized dev images are never opened."
+ },
+ "candidates": {
+  "K": 12,
+  "procedures": "agent/tools/library.ACTIONS (unchanged list)",
+  "sam_color": "rgb (v2 fix)",
+  "pca_extent": "pixel-centre convention (LEGACY_PCA_PLUS_ONE=False)",
+  "identical_for_all_methods": true,
+  "script": "experiments/v2/build_candidates_v2.py"
+ },
+ "primary_metric": "exact polygon rotated IoU (Shapely) between selected candidate and the human OBB; no ProbIoU anywhere",
+ "tau": 0.7,
+ "tau_secondary": 0.5,
+ "candidate_diagnostics": {
+  "mask_stability": "SAM (RGB, original view) decode with the candidate's axis-aligned bbox + positive centre point; stability = IoU(logits>+1, logits>-1); plus SAM predicted IoU",
+  "segmentation_agreement": "pixel-centre IoU between candidate polygon and the SAM mask component at the centre; fill = |mask∩poly|/|poly|; outside = |mask\\poly|/|mask|",
+  "boundary_alignment": "mean Sobel magnitude (gray, Gaussian sigma 1) sampled along the candidate perimeter / mean magnitude in a window of 2 car lengths; plus |cos| between gradient and boundary normal (magnitude-weighted)",
+  "neighbor_overlap": "max polygon IoU with other objects' original annotations; fraction of candidate area covered by neighbours; number of other label points inside the candidate",
+  "center_consistency": "|candidate centre - label point| / typical car length px; |candidate centre - SAM mask centroid| / candidate L",
+  "geometric_plausibility": "L_m, W_m, aspect; implausibility = ((L_m-4.5)/0.8)^2 + ((W_m-1.85)/0.25)^2; in-range flag",
+  "extra": "IoU(candidate, original); log area ratio candidate/original; procedure ok flag"
+ },
+ "methods": {
+  "B0_keep_original": "Label Refiner output",
+  "static_best_fixed": "single procedure with the highest dev mean IoU (ties: dev success rate)",
+  "static_rules_v1": "experiments/simulate_feedback.RULES mapping suspected failure -> procedure",
+  "stateless_consensus_v1": "candidate with highest mean IoU to the other candidates",
+  "stateless_diagnostics": "no training: z(stability)+z(seg IoU)+z(boundary)-z(neighbour max IoU)-z(centre shift)-z(implausibility), z within object across K candidates",
+  "logistic_per_procedure_v1": "RepairEffectivenessModel, 17 descriptors, full-vector supervision at tau on all dev objects, l2=1, prior 0.5 strength 2; argmax p (ties: consensus)",
+  "logistic_per_procedure_plus_diag": "same but x = [17 descriptors, that candidate's diagnostics] (feature-matched control)",
+  "neural_ranker": "shared MLP over [candidate diagnostics, within-object centred diagnostics, procedure one-hot(12), 17 object descriptors]; 64-32 ReLU, dropout 0.1; heads: score, IoU (sigmoid), success logit. Loss = ListNet(softmax(s), softmax(IoU/0.05)) + 0.5*MSE(IoU) + 0.5*BCE(IoU>=0.7). Adam lr 1e-3, wd 1e-4, 300 full-batch epochs, no early stopping, seeds 0-4 (results averaged over seeds); standardization fit on dev fold only",
+  "neural_no_aux": "same, aux weights 0",
+  "neural_no_diag": "same inputs minus candidate diagnostics (one-hot + descriptors only)",
+  "oracle": "best generated candidate per object (upper bound)"
+ },
+ "ranking_metrics": [
+  "mean IoU",
+  "frac IoU>=0.5",
+  "frac IoU>=0.7",
+  "tiles with every object >=0.7",
+  "oracle headroom recovered = (m - m_B0)/(m_oracle - m_B0) for mean IoU and frac>=0.7",
+  "pairwise accuracy over candidate pairs with |dIoU|>=0.05",
+  "NDCG@1 and NDCG@12 (gain = IoU)",
+  "aux head: ECE (10 bins) and Brier of P(IoU>=0.7); MAE of predicted IoU",
+  "runtime: diagnostics s/object, train s, inference ms/object; compute units (1 = SAM encoder pass, 0.05 = decoder call)"
+ ],
+ "statistics": "paired tile-cluster bootstrap (2000, seed 0) of the LOSO-pooled difference neural - comparator",
+ "learning_curve": "train on n in {25, 50, 100, 200, all} randomly sampled dev objects (5 draws) for neural_ranker and logistic_per_procedure_v1; LOSO pooled",
+ "acquisition": {
+  "setting": "Per LOSO eval image. Automatic annotation of an unqueried object = ORIGINAL Label Refiner box (no auto-accept). Query of object i: human sees the fold ranker's top candidate; cost 1 if it or the original has IoU>=0.7 (approve/keep), else 4 (manual correction). A queried object becomes correct.",
+  "shared_estimates": "f_i = 1 - P_hat(success | keep_original) and p_best_i = max_a P_hat(success | a) from the fold's neural ranker success head (seed 0), for EVERY strategy",
+  "strategies": {
+   "recovery_deficit": "greedy argmax [f_q + n_j (exp(-(D_j - f_q)) - exp(-D_j))] / C_h(q), D_j = sum of f over unverified objects of tile j, C_h = p_best*1 + (1-p_best)*4",
+   "union_bound_v1": "agent/verification/acquisition.recovery_aware_scores unchanged (eta 1, lambda 0.1, c_manual 4, k-means k=6 seed 0 clusters on dev-standardized descriptors)",
+   "random": "20 seeds",
+   "uncertainty": "max f(1-f)",
+   "tile_completion": "tile with the fewest flagged (f>=0.5) unverified objects (>0) first, highest f within tile; then remaining by f"
+  },
+  "metrics": [
+   "incorrect annotations remaining (IoU<0.7) vs cumulative human cost",
+   "complete tiles (all >=0.7) vs cost",
+   "normalized AUC of errors-fixed and tiles-recovered over [0, total cost of querying every object once]",
+   "values at 25% and 50% of that budget",
+   "fraction of tiles where the union bound Rhat_j = 0 at the start, and fraction of union-bound queries whose immediate term is 0"
+  ]
+ },
+ "success_criteria": {
+  "R1_conversion": "LOSO-pooled neural_ranker mean IoU >= best non-oracle comparator + 0.010 AND frac>=0.7 >= +0.020, AND bootstrap 95% CI lower bound of the mean-IoU difference > 0",
+  "R2_transfer": "neural_ranker beats that same best comparator in mean IoU in >= 2 of 3 LOSO folds",
+  "R3_headroom": ">= 25% of oracle headroom in frac>=0.7 recovered (LOSO pooled)",
+  "R4_candidate_diagnostics": "neural_ranker - neural_no_diag >= +0.010 mean IoU (LOSO pooled)",
+  "R5_calibration": "success-head ECE <= 0.10 (LOSO pooled)",
+  "R6_acquisition": "recovery_deficit tiles-recovered AUC >= 1.05 x union_bound AND errors-fixed AUC >= union_bound; also report whether it is >= random, uncertainty and tile_completion",
+  "rule": "Criteria are fixed now and are not changed after results. A FAIL is reported as FAIL. Best comparator for R1/R2 = the comparator with the highest LOSO-pooled mean IoU."
+ },
+ "no_detector_training": true
+}

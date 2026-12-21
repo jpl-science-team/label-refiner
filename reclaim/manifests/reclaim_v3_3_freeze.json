@@ -1,0 +1,109 @@
+{
+  "version": "reclaim-v3.3-audit-amendment",
+  "written": "2026-12-19 10:26:30 -0500",
+  "authorized_by": "pt665u",
+  "amends": {
+    "manifest": "manifests/reclaim_v3_2_freeze.json",
+    "sha256": "330f356307e70325306a7d93ad6c72d0fbcd20ae7873c366c6aaa2d5eaa7edfe",
+    "frozen_hypotheses_unchanged": true,
+    "frozen_thresholds_unchanged": true,
+    "stop_criteria_unchanged": true
+  },
+  "canonical_partition_manifest": {
+    "path": "manifests/canonical_partitions.json",
+    "version": "v3.1-lock-1",
+    "sha256": "faa1405aed19314a329bac05fd3b1e614ccb66d2e8fa244a5542937f18097e12",
+    "unchanged": true
+  },
+  "point_free_reference_association_frozen": {
+    "method": "deterministic 1-to-1 Hungarian assignment (scipy.optimize.linear_sum_assignment) on Euclidean center distance",
+    "physical_center_gate_m": 3.375,
+    "cowc_15cm_gate_px": 22.5,
+    "eagle_25cm_gate_px": 13.5,
+    "containment_buffer_px": 2.0,
+    "frozen_before_formal_results": true,
+    "preserves": [
+      "unmatched_refs (missed original points)",
+      "unmatched_orig_points",
+      "duplicate_orig_points",
+      "non_vehicle_orig_points",
+      "pre_overlay_independent vs post_overlay_audit phases"
+    ],
+    "revision_deduplication": "append-only supersedes chain replaces active geometry in place; zero duplicate counting",
+    "candidate_generation_isolation": "strictly from original imagery, original points, and VS Label Refiner outputs only; independent reference geometry never enters candidate generation, diagnostics, ranking, or acquisition"
+  },
+  "timing_telemetry_v3_3": {
+    "schema_version": "v3.3",
+    "inactivity_threshold_ms": 30000,
+    "per_object_reset_on": [
+      "select",
+      "openTile",
+      "decide",
+      "add_independent_ref",
+      "add_missing",
+      "complete_tile"
+    ],
+    "metrics_recorded_independently": [
+      "human_decision_ms",
+      "human_editing_ms",
+      "human_active_ms",
+      "candidate_compute_ms",
+      "blocking_wait_ms",
+      "background_compute_ms",
+      "sam_load_ms",
+      "system_overhead_ms",
+      "idle_break_ms",
+      "total_workflow_ms",
+      "review_throughput",
+      "recovery_throughput"
+    ],
+    "cache_status_tags": [
+      "cold_start",
+      "warm_cache",
+      "uncached",
+      "disabled"
+    ],
+    "legacy_pilot_policy": "version-aware replay; legacy pre-v3.3 pilot logs never rewritten and never silently combined with formal v3.3 timings"
+  },
+  "cumulative_policy_learning": {
+    "shared_loader": "agent.core_v3.collect_cumulative_dev_records",
+    "used_by": [
+      "AgentV3.policy_update",
+      "experiments.v3.eval_human_rounds.load_dev"
+    ],
+    "aggregates": "frozen v3_init + ALL authorized cowc_feedback_pool rounds (latest state per (tile_id, obj), preserving cumulative interaction costs across revisions/rounds)",
+    "excludes": [
+      "pilot_usability",
+      "cowc_reference_utah",
+      "cowc_reference_within_domain",
+      "iaa_repeat",
+      "quarantined",
+      "conventional_inspection",
+      "binary_verification"
+    ],
+    "provenance_distinction": "manual_correction (independent human geometric correction) vs approve_candidate (approved candidate geometry, NOT independent GT) vs keep_original (retained original geometry)"
+  },
+  "statistical_evaluation": {
+    "bootstrap": "paired source-mosaic cluster bootstrap (2,000 resamples, seeded, 95% CI on RECLAIM - comparator over identical reference objects & mosaics)",
+    "unreached_budgets": "explicitly marked status='unreached' (never extrapolated)",
+    "within_domain_caveat": "n=2 source mosaics (Toronto 03747, Selwyn LEFT 0004) reported individually alongside pooled estimate"
+  },
+  "timed_protocol_arms_independent_ref_finding": {
+    "arm_tiles_count": 18,
+    "independent_ref_obbs_exist_on_disk": false,
+    "cowc_dots_role": "point-level completeness auditing only; never geometric OBB ground truth",
+    "proposed_protocol_pending_approval": "Prefer a separate blinded annotator on the 18 arm tiles; if unavailable, run a blinded repeat-reference pass with >=7-day washout interval and explicit memory-bias disclosure while preserving the 18-tile allocation."
+  },
+  "code_sha256": {
+    "agent/core_v3.py": "d39190c30b3c1946ce839650cbe4166e2b42c2de6300767e0f90f8a947d81ce6",
+    "gui/server_v3.py": "fe85ed12c21d97dd186aa3a297e79e9b1388d0c57ac853637a4a981fce16d7fd",
+    "gui/static/v3.js": "c909a80cf4bc153e4b15c6f424d89a56b83f0b5c24ce1ed8efcf3f5ae4aa426f",
+    "evaluation/complete_image.py": "2724f9ed73090523734ddb4cd9d9e44dc6129c71cfeeac23a187c0ffbac63631",
+    "evaluation/log_integrity.py": "16c30a0db2b8e1cced23e748ccef41ed5fb9d2eafa65845dd54ee68aa21b8e0b",
+    "evaluation/timing_v3.py": "39ad63f0253672524d21df5785e500dea408e12dc3f1ad59044af21b56259752",
+    "evaluation/reference_v3.py": "51260b9210209ae9269c1c3fd330d8db9111305aaabebd9f9e35bc360eda2214",
+    "experiments/v3/eval_human_rounds.py": "44856e42dc589a4bf4799d0ad693e4ecc03a160833d3dc52c3db1e097a535425",
+    "experiments/v3/export_detector_lists.py": "437a7a7c005d47c35a35ef782413d29df3ab31f519e1175dd52ddfbcf4dc43ad",
+    "experiments/v3/resolution_study.py": "7b8bdc3d3f64ca593e96db009ffd42659e19a1a9f880585e54d480f054799d86"
+  }
+}

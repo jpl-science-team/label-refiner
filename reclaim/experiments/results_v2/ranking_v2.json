@@ -1,0 +1,611 @@
+{
+ "FEEDBACK_KIND": "SIMULATED corrections: complete EAGLE human OBBs revealed per object; no real human feedback exists yet",
+ "freshness": "ALL three EAGLE source images were used in v1. No result below is fresh independent validation; it is a re-used source-image-level screening. v1 Pool B results are NOT re-interpreted as validation.",
+ "actions": [
+  "keep_original",
+  "lr_two_pass@clahe",
+  "lr_two_pass@gamma_correction",
+  "lr_two_pass@percentile_norm",
+  "lr_two_pass@gray_to_rgb_variants",
+  "sam_multimask_plausible@clahe",
+  "sam_alt_axis_points",
+  "sam_negative_flanks",
+  "shadow_exclusion_refit",
+  "symmetric_pca_refit",
+  "contour_local@clahe",
+  "size_prior_clamp"
+ ],
+ "candidate_meta": {
+  "n_objects": 462,
+  "n_tiles": 39,
+  "sam_color": "rgb",
+  "encoder_calls": 195,
+  "diag_decoder_calls": 3711,
+  "wall_s_total": 948.2,
+  "wall_s_candidates": 855.6,
+  "wall_s_diagnostics": 91.9,
+  "diag_s_per_object": 0.1989
+ },
+ "folds": {
+  "LOSO_hold_2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg": {
+   "eval_source_image": "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+   "n_eval": 59,
+   "static_best_fixed_action": "sam_negative_flanks",
+   "methods": {
+    "B0_keep_original": {
+     "mean_iou": 0.7383770989942036,
+     "ge_0.7": 0.6949152542372882,
+     "tiles_all_ge_0.7": 4.0
+    },
+    "logistic_per_procedure_plus_diag": {
+     "mean_iou": 0.7861917001090926,
+     "ge_0.7": 0.8305084745762712,
+     "tiles_all_ge_0.7": 5.0
+    },
+    "logistic_per_procedure_v1": {
+     "mean_iou": 0.7494685358823219,
+     "ge_0.7": 0.6949152542372882,
+     "tiles_all_ge_0.7": 4.0
+    },
+    "neural_no_aux": {
+     "mean_iou": 0.7934519385831231,
+     "ge_0.7": 0.8508474576271187,
+     "tiles_all_ge_0.7": 6.4
+    },
+    "neural_no_diag": {
+     "mean_iou": 0.7518574407538671,
+     "ge_0.7": 0.7491525423728813,
+     "tiles_all_ge_0.7": 4.4
+    },
+    "neural_ranker": {
+     "mean_iou": 0.7838263025760922,
+     "ge_0.7": 0.8101694915254237,
+     "tiles_all_ge_0.7": 5.2
+    },
+    "oracle": {
+     "mean_iou": 0.8407376591377005,
+     "ge_0.7": 0.8983050847457628,
+     "tiles_all_ge_0.7": 8.0
+    },
+    "stateless_consensus_v1": {
+     "mean_iou": 0.7442611889336932,
+     "ge_0.7": 0.6949152542372882,
+     "tiles_all_ge_0.7": 4.0
+    },
+    "stateless_diagnostics": {
+     "mean_iou": 0.7619490981471347,
+     "ge_0.7": 0.7457627118644068,
+     "tiles_all_ge_0.7": 5.0
+    },
+    "static_best_fixed": {
+     "mean_iou": 0.7761338806892467,
+     "ge_0.7": 0.8135593220338984,
+     "tiles_all_ge_0.7": 6.0
+    },
+    "static_rules_v1": {
+     "mean_iou": 0.744704685004025,
+     "ge_0.7": 0.7457627118644068,
+     "tiles_all_ge_0.7": 5.0
+    }
+   }
+  },
+  "LOSO_hold_2012-04-26-Muenchen-Tunnel_4K0G0080.JPG": {
+   "eval_source_image": "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+   "n_eval": 140,
+   "static_best_fixed_action": "sam_negative_flanks",
+   "methods": {
+    "B0_keep_original": {
+     "mean_iou": 0.7668430999327011,
+     "ge_0.7": 0.7714285714285715,
+     "tiles_all_ge_0.7": 3.0
+    },
+    "logistic_per_procedure_plus_diag": {
+     "mean_iou": 0.7940195175707904,
+     "ge_0.7": 0.8571428571428571,
+     "tiles_all_ge_0.7": 5.0
+    },
+    "logistic_per_procedure_v1": {
+     "mean_iou": 0.790808115010071,
+     "ge_0.7": 0.8214285714285714,
+     "tiles_all_ge_0.7": 4.0
+    },
+    "neural_no_aux": {
+     "mean_iou": 0.806450863181162,
+     "ge_0.7": 0.8828571428571429,
+     "tiles_all_ge_0.7": 7.2
+    },
+    "neural_no_diag": {
+     "mean_iou": 0.7896399359835049,
+     "ge_0.7": 0.8214285714285714,
+     "tiles_all_ge_0.7": 4.0
+    },
+    "neural_ranker": {
+     "mean_iou": 0.8048011995353267,
+     "ge_0.7": 0.8871428571428572,
+     "tiles_all_ge_0.7": 7.0
+    },
+    "oracle": {
+     "mean_iou": 0.8473277798031414,
+     "ge_0.7": 0.9571428571428572,
+     "tiles_all_ge_0.7": 11.0
+    },
+    "stateless_consensus_v1": {
+     "mean_iou": 0.7826453390206101,
+     "ge_0.7": 0.7928571428571428,
+     "tiles_all_ge_0.7": 2.0
+    },
+    "stateless_diagnostics": {
+     "mean_iou": 0.7833559735539684,
+     "ge_0.7": 0.7857142857142857,
+     "tiles_all_ge_0.7": 6.0
+    },
+    "static_best_fixed": {
+     "mean_iou": 0.7809556014772835,
+     "ge_0.7": 0.8,
+     "tiles_all_ge_0.7": 3.0
+    },
+    "static_rules_v1": {
+     "mean_iou": 0.7819655370282109,
+     "ge_0.7": 0.8285714285714286,
+     "tiles_all_ge_0.7": 4.0
+    }
+   }
+  },
+  "LOSO_hold_2012-04-26-Muenchen-Tunnel_4K0G0100.JPG": {
+   "eval_source_image": "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG",
+   "n_eval": 263,
+   "static_best_fixed_action": "size_prior_clamp",
+   "methods": {
+    "B0_keep_original": {
+     "mean_iou": 0.7449386379066787,
+     "ge_0.7": 0.6730038022813688,
+     "tiles_all_ge_0.7": 0.0
+    },
+    "logistic_per_procedure_plus_diag": {
+     "mean_iou": 0.7830571514988022,
+     "ge_0.7": 0.8098859315589354,
+     "tiles_all_ge_0.7": 1.0
+    },
+    "logistic_per_procedure_v1": {
+     "mean_iou": 0.7715550753761147,
+     "ge_0.7": 0.7642585551330798,
+     "tiles_all_ge_0.7": 1.0
+    },
+    "neural_no_aux": {
+     "mean_iou": 0.7976785000717314,
+     "ge_0.7": 0.8395437262357415,
+     "tiles_all_ge_0.7": 1.0
+    },
+    "neural_no_diag": {
+     "mean_iou": 0.7677012322420905,
+     "ge_0.7": 0.749809885931559,
+     "tiles_all_ge_0.7": 0.6
+    },
+    "neural_ranker": {
+     "mean_iou": 0.7996828260215401,
+     "ge_0.7": 0.8433460076045627,
+     "tiles_all_ge_0.7": 1.0
+    },
+    "oracle": {
+     "mean_iou": 0.8240071159643824,
+     "ge_0.7": 0.9011406844106464,
+     "tiles_all_ge_0.7": 3.0
+    },
+    "stateless_consensus_v1": {
+     "mean_iou": 0.7507476897445644,
+     "ge_0.7": 0.6844106463878327,
+     "tiles_all_ge_0.7": 0.0
+    },
+    "stateless_diagnostics": {
+     "mean_iou": 0.7761139159561331,
+     "ge_0.7": 0.7718631178707225,
+     "tiles_all_ge_0.7": 0.0
+    },
+    "static_best_fixed": {
+     "mean_iou": 0.7575721167221147,
+     "ge_0.7": 0.7376425855513308,
+     "tiles_all_ge_0.7": 0.0
+    },
+    "static_rules_v1": {
+     "mean_iou": 0.7658532654548419,
+     "ge_0.7": 0.7414448669201521,
+     "tiles_all_ge_0.7": 0.0
+    }
+   }
+  }
+ },
+ "pooled": {
+  "B0_keep_original": {
+   "mean_iou": 0.7507384082266073,
+   "ge_0.5": 0.961038961038961,
+   "ge_0.7": 0.7056277056277056,
+   "tiles_all_ge_0.7": 7.0,
+   "n": 462,
+   "n_tiles": 39,
+   "headroom_mean_iou": 0.0,
+   "headroom_ge_0.7": 0.0
+  },
+  "logistic_per_procedure_plus_diag": {
+   "mean_iou": 0.7867793801093766,
+   "ge_0.5": 0.9805194805194806,
+   "ge_0.7": 0.8268398268398268,
+   "tiles_all_ge_0.7": 11.0,
+   "n": 462,
+   "n_tiles": 39,
+   "pairwise_acc": 0.7865113627107599,
+   "ndcg@1": 0.9430732987017463,
+   "ndcg@12": 0.9871712968957329,
+   "headroom_mean_iou": 0.43700773503934215,
+   "headroom_ge_0.7": 0.5714285714285714
+  },
+  "logistic_per_procedure_v1": {
+   "mean_iou": 0.7745687544207468,
+   "ge_0.5": 0.9761904761904762,
+   "ge_0.7": 0.7727272727272727,
+   "tiles_all_ge_0.7": 9.0,
+   "n": 462,
+   "n_tiles": 39,
+   "pairwise_acc": 0.6046265374277103,
+   "ndcg@1": 0.9285185479256054,
+   "ndcg@12": 0.9799633094048803,
+   "headroom_mean_iou": 0.2889501883960878,
+   "headroom_ge_0.7": 0.31632653061224486
+  },
+  "neural_no_aux": {
+   "mean_iou": 0.7997970362351348,
+   "ge_0.5": 0.9913419913419913,
+   "ge_0.7": 0.8541125541125542,
+   "tiles_all_ge_0.7": 14.6,
+   "mean_iou_sd_over_seeds": 0.0013581514101068965,
+   "ge_0.7_sd_over_seeds": 0.004662480352497403,
+   "n": 462,
+   "n_tiles": 39,
+   "pairwise_acc": 0.8624908365235807,
+   "ndcg@1": 0.9596317344030755,
+   "ndcg@12": 0.9912637892456346,
+   "headroom_mean_iou": 0.5948507709469923,
+   "headroom_ge_0.7": 0.7000000000000002
+  },
+  "neural_no_diag": {
+   "mean_iou": 0.7723259829477027,
+   "ge_0.5": 0.9692640692640693,
+   "ge_0.7": 0.7714285714285714,
+   "tiles_all_ge_0.7": 9.0,
+   "mean_iou_sd_over_seeds": 0.001427754031793649,
+   "ge_0.7_sd_over_seeds": 0.005577531916331246,
+   "n": 462,
+   "n_tiles": 39,
+   "pairwise_acc": 0.5957481469414352,
+   "ndcg@1": 0.9258212626346923,
+   "ndcg@12": 0.9792371579360839,
+   "headroom_mean_iou": 0.26175590282482614,
+   "headroom_ge_0.7": 0.3102040816326528
+  },
+  "neural_ranker": {
+   "mean_iou": 0.799208881018615,
+   "ge_0.5": 0.9883116883116883,
+   "ge_0.7": 0.8523809523809524,
+   "tiles_all_ge_0.7": 13.2,
+   "mean_iou_sd_over_seeds": 0.0009781823676015516,
+   "ge_0.7_sd_over_seeds": 0.004197125417676478,
+   "n": 462,
+   "n_tiles": 39,
+   "pairwise_acc": 0.8586299584589069,
+   "ndcg@1": 0.958991666944297,
+   "ndcg@12": 0.9910936039498579,
+   "headroom_mean_iou": 0.5877192102371724,
+   "headroom_ge_0.7": 0.6918367346938774
+  },
+  "oracle": {
+   "mean_iou": 0.833210568312114,
+   "ge_0.5": 0.9978354978354979,
+   "ge_0.7": 0.9177489177489178,
+   "tiles_all_ge_0.7": 22.0,
+   "n": 462,
+   "n_tiles": 39,
+   "pairwise_acc": 1.0,
+   "ndcg@1": 1.0,
+   "ndcg@12": 1.0,
+   "headroom_mean_iou": 1.0,
+   "headroom_ge_0.7": 1.0
+  },
+  "stateless_consensus_v1": {
+   "mean_iou": 0.7595852814129735,
+   "ge_0.5": 0.9761904761904762,
+   "ge_0.7": 0.7186147186147186,
+   "tiles_all_ge_0.7": 6.0,
+   "n": 462,
+   "n_tiles": 39,
+   "pairwise_acc": 0.5982731937769813,
+   "ndcg@1": 0.9100086389002101,
+   "ndcg@12": 0.977568410576752,
+   "headroom_mean_iou": 0.10727102548537396,
+   "headroom_ge_0.7": 0.06122448979591838
+  },
+  "stateless_diagnostics": {
+   "mean_iou": 0.776499551914934,
+   "ge_0.5": 0.9826839826839827,
+   "ge_0.7": 0.7727272727272727,
+   "tiles_all_ge_0.7": 11.0,
+   "n": 462,
+   "n_tiles": 39,
+   "pairwise_acc": 0.7048138796122831,
+   "ndcg@1": 0.9315241293258659,
+   "ndcg@12": 0.9841045651228308,
+   "headroom_mean_iou": 0.3123616946811832,
+   "headroom_ge_0.7": 0.31632653061224486
+  },
+  "static_best_fixed": {
+   "mean_iou": 0.7670284629121242,
+   "ge_0.5": 0.9696969696969697,
+   "ge_0.7": 0.7662337662337663,
+   "tiles_all_ge_0.7": 9.0,
+   "n": 462,
+   "n_tiles": 39,
+   "headroom_mean_iou": 0.19752186275498873,
+   "headroom_ge_0.7": 0.2857142857142859
+  },
+  "static_rules_v1": {
+   "mean_iou": 0.768034979250672,
+   "ge_0.5": 0.974025974025974,
+   "ge_0.7": 0.7683982683982684,
+   "tiles_all_ge_0.7": 9.0,
+   "n": 462,
+   "n_tiles": 39,
+   "headroom_mean_iou": 0.20972617918739703,
+   "headroom_ge_0.7": 0.29591836734693894
+  }
+ },
+ "calibration_neural_aux": {
+  "success_ece": 0.09221456777546315,
+  "success_brier": 0.15097743528769955,
+  "base_rate": 0.7002164502164502,
+  "iou_mae": 0.07749980192314697,
+  "iou_corr": 0.7125275032171405
+ },
+ "calibration_logistic_v1": {
+  "success_ece": 0.04115714013459897,
+  "success_brier": 0.18433345169639162
+ },
+ "neural_minus": {
+  "static_best_fixed": {
+   "d_mean_iou": 0.032180418106490805,
+   "ci95_mean_iou": [
+    0.023209090648133143,
+    0.04098148316653948
+   ],
+   "d_ge_0.7": 0.08614718614718614,
+   "ci95_ge_0.7": [
+    0.05733292682926829,
+    0.1152270274437249
+   ]
+  },
+  "static_rules_v1": {
+   "d_mean_iou": 0.031173901767943206,
+   "ci95_mean_iou": [
+    0.02362110982019862,
+    0.03991422840823912
+   ],
+   "d_ge_0.7": 0.08398268398268398,
+   "ci95_ge_0.7": [
+    0.056602472348731295,
+    0.11224078391215303
+   ]
+  },
+  "stateless_consensus_v1": {
+   "d_mean_iou": 0.0396235996056416,
+   "ci95_mean_iou": [
+    0.029874285080488668,
+    0.047606843438550255
+   ],
+   "d_ge_0.7": 0.13376623376623378,
+   "ci95_ge_0.7": [
+    0.100903765028475,
+    0.1630060037715272
+   ]
+  },
+  "stateless_diagnostics": {
+   "d_mean_iou": 0.022709329103681005,
+   "ci95_mean_iou": [
+    0.015783303181169273,
+    0.029951647324322813
+   ],
+   "d_ge_0.7": 0.07965367965367964,
+   "ci95_ge_0.7": [
+    0.04615273775216139,
+    0.1126796208740223
+   ]
+  },
+  "logistic_per_procedure_v1": {
+   "d_mean_iou": 0.02464012659786819,
+   "ci95_mean_iou": [
+    0.016269974275195134,
+    0.033383439912968334
+   ],
+   "d_ge_0.7": 0.07965367965367964,
+   "ci95_ge_0.7": [
+    0.04877682260429162,
+    0.10998057435717896
+   ]
+  },
+  "logistic_per_procedure_plus_diag": {
+   "d_mean_iou": 0.01242950090923838,
+   "ci95_mean_iou": [
+    0.007521891146777382,
+    0.016748421314608214
+   ],
+   "d_ge_0.7": 0.025541125541125538,
+   "ci95_ge_0.7": [
+    0.004519572188571219,
+    0.048559659090909084
+   ]
+  },
+  "B0_keep_original": {
+   "d_mean_iou": 0.048470472792007654,
+   "ci95_mean_iou": [
+    0.04008717481009005,
+    0.05629726624617639
+   ],
+   "d_ge_0.7": 0.14675324675324677,
+   "ci95_ge_0.7": [
+    0.11720356754517683,
+    0.17903460695270904
+   ]
+  },
+  "neural_no_aux": {
+   "d_mean_iou": -0.0005881552165196915,
+   "ci95_mean_iou": [
+    -0.002945319517958752,
+    0.0015222055064387193
+   ],
+   "d_ge_0.7": -0.001731601731601731,
+   "ci95_ge_0.7": [
+    -0.010466646266829863,
+    0.004731182795698925
+   ]
+  },
+  "neural_no_diag": {
+   "d_mean_iou": 0.026882898070912337,
+   "ci95_mean_iou": [
+    0.01883104554761038,
+    0.034604308986117875
+   ],
+   "d_ge_0.7": 0.08095238095238096,
+   "ci95_ge_0.7": [
+    0.05350590982051656,
+    0.10691245557665158
+   ]
+  }
+ },
+ "criteria": {
+  "best_comparator": "logistic_per_procedure_plus_diag",
+  "R1_conversion": {
+   "d_mean_iou": 0.01242950090923838,
+   "d_ge_0.7": 0.025541125541125538,
+   "ci95": [
+    0.007521891146777382,
+    0.016748421314608214
+   ],
+   "pass": true
+  },
+  "R2_transfer": {
+   "folds_won": 2,
+   "pass": true
+  },
+  "R3_headroom": {
+   "headroom_ge_0.7": 0.6918367346938774,
+   "pass": true
+  },
+  "R4_candidate_diagnostics": {
+   "d_mean_iou_vs_no_diag": 0.026882898070912337,
+   "pass": true
+  },
+  "R5_calibration": {
+   "ece": 0.09221456777546315,
+   "pass": true
+  }
+ },
+ "runtime": {
+  "logistic_per_procedure_v1_train_s": {
+   "mean": 0.013474782307942709,
+   "total": 0.040424346923828125
+  },
+  "logistic_plus_diag_train_s": {
+   "mean": 0.0322872002919515,
+   "total": 0.09686160087585449
+  },
+  "neural_ranker_train_s": {
+   "mean": 1.562161906560262,
+   "total": 23.43242859840393
+  },
+  "neural_ranker_infer_ms_per_obj": {
+   "mean": 0.1474262967145956,
+   "total": 2.211394450718934
+  },
+  "neural_no_aux_train_s": {
+   "mean": 1.313218927383423,
+   "total": 19.698283910751343
+  },
+  "neural_no_aux_infer_ms_per_obj": {
+   "mean": 0.13546831121838546,
+   "total": 2.0320246682757817
+  },
+  "neural_no_diag_train_s": {
+   "mean": 1.2959524472554524,
+   "total": 19.439286708831787
+  },
+  "neural_no_diag_infer_ms_per_obj": {
+   "mean": 0.08459229873866869,
+   "total": 1.2688844810800304
+  },
+  "diagnostics_s_per_object": 0.1989,
+  "compute_units_per_object": {
+   "candidates (shared by ALL methods)": "K=12 procedures; SAM encoder passes amortized per tile/view",
+   "candidate_diagnostics": 0.4016233766233766,
+   "note": "logistic_v1/static/consensus do not need the diagnostics; neural_ranker, logistic_plus_diag and stateless_diagnostics do (matched among themselves)."
+  }
+ },
+ "learning_curve_LOSO_pooled": {
+  "25": {
+   "neural_ranker": {
+    "mean_iou": 0.7886169598869837,
+    "ge_0.7": 0.8264069264069264,
+    "draws": 5
+   },
+   "logistic_per_procedure_v1": {
+    "mean_iou": 0.7620213312772242,
+    "ge_0.7": 0.7437229437229437,
+    "draws": 5
+   }
+  },
+  "50": {
+   "neural_ranker": {
+    "mean_iou": 0.7937842080930471,
+    "ge_0.7": 0.8363636363636363,
+    "draws": 5
+   },
+   "logistic_per_procedure_v1": {
+    "mean_iou": 0.7622696055591093,
+    "ge_0.7": 0.7458874458874458,
+    "draws": 5
+   }
+  },
+  "100": {
+   "neural_ranker": {
+    "mean_iou": 0.7981763992376459,
+    "ge_0.7": 0.8445887445887446,
+    "draws": 5
+   },
+   "logistic_per_procedure_v1": {
+    "mean_iou": 0.7680251363031239,
+    "ge_0.7": 0.7601731601731603,
+    "draws": 5
+   }
+  },
+  "200": {
+   "neural_ranker": {
+    "mean_iou": 0.8007188649292709,
+    "ge_0.7": 0.8562770562770563,
+    "draws": 5
+   },
+   "logistic_per_procedure_v1": {
+    "mean_iou": 0.7716544817742281,
+    "ge_0.7": 0.7714285714285715,
+    "draws": 5
+   }
+  },
+  "all": {
+   "neural_ranker": {
+    "mean_iou": 0.7986360511954572,
+    "ge_0.7": 0.8528138528138528,
+    "draws": 1
+   },
+   "logistic_per_procedure_v1": {
+    "mean_iou": 0.7745687544207468,
+    "ge_0.7": 0.7727272727272727,
+    "draws": 1
+   }
+  }
+ },
+ "wall_s": 110.9
+}

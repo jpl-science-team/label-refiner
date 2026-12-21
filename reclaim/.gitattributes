@@ -1,0 +1,34 @@
+# RECLAIM v3: byte-exact files whose sha256 is recorded in manifests/reclaim_v3_freeze.json
+# (keep LF on Windows checkouts so hashes verify identically on every OS)
+manifests/*.json -text
+manifests/*.sha256 -text
+agent/policy/neural_ranker_v3.py -text
+agent/core_v3.py -text
+agent/verification/acquisition_v3.py -text
+agent/learning/supervision_v3.py -text
+evaluation/complete_image.py -text
+experiments/v3/eval_human_rounds.py -text
+staging/stage_cowc_v3.py -text
+# RECLAIM v3.1 partition lock: files whose sha256 is recorded in manifests/canonical_partitions.json / reclaim_v3_1_freeze.json
+partitions.py -text
+agent/core.py -text
+gui/server.py -text
+gui/server_v3.py -text
+gui/static/v3.js -text
+gui/static/v3.html -text
+gui/static/v3.css -text
+staging/lr_output.py -text
+staging/sample_manifest_v3.py -text
+staging/audit_partitions_v3_1.py -text
+experiments/v3/export_detector_lists.py -text
+tests/test_v3_1_partition_lock.py -text
+reports/partition_audit_v3_1.json -text
+quarantine/** -text
+manifests/make_canonical_partitions.py -text
+manifests/make_freeze_v3_1.py -text
+reports/live_verification_v3_1.json -text
+reports/figures/gui_v3_dev_locked.png -text
+# RECLAIM v3.2 pre-annotation checks: files whose sha256 is recorded in manifests/reclaim_v3_2_freeze.json
+manifests/make_protocol_arms_v3_2.py -text
+manifests/make_freeze_v3_2.py -text
+tests/test_v3_2_pre_annotation_checks.py -text

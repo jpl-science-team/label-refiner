@@ -1,0 +1,247 @@
+{
+ "version": "pools_v2",
+ "frozen_local": "2026-12-17 12:55:28 EST",
+ "supersedes": "nothing - pools_v1.json stays frozen and authoritative for v1 results; pool D stays sealed",
+ "split_unit": "source image (EAGLE photo / COWC mosaic); no tile of one source image is in two partitions of a fold",
+ "sealed_never_read": {
+  "cowc_test_cities": [
+   "Potsdam_ISPRS",
+   "Columbus_CSUAV_AFRL"
+  ],
+  "eagle": [
+   "COWC sealed test scenes: Potsdam, Columbus (not on the box; never accessed)",
+   "EAGLE final_test partition: /workspace/eagle-audit/manifests/optional_final_test.csv (237 image names; images never opened by RECLAIM)",
+   "All other EAGLE images outside the 3-image authorized dev subset"
+  ],
+  "name_only_scan_for_potsdam_columbus_on_box": [
+   "/workspace/label-refiner/visuals/COWC_Columbus_1792.png"
+  ]
+ },
+ "authorized_cowc_split_definition": {
+  "source": "scripts/00pure_geographic_splitter.py",
+  "splits": {
+   "train": [
+    "Toronto_ISPRS",
+    "Selwyn_LINZ",
+    "Utah_AGRC"
+   ],
+   "val": [
+    "Vaihingen_ISPRS"
+   ],
+   "test_SEALED": [
+    "Potsdam_ISPRS",
+    "Columbus_CSUAV_AFRL"
+   ]
+  },
+  "note": "Label Refiner geographic split: TRAINING cities = Toronto_ISPRS, Selwyn_LINZ, Utah_AGRC; Vaihingen = val; Potsdam/Columbus = sealed test."
+ },
+ "on_box_catalog": [
+  {
+   "ds": "cowc15",
+   "source_image": "COWC_Vaihingen_ISPRS",
+   "tiles": 40,
+   "objects": 249,
+   "v1_pool": [
+    "C_downstream_detector_dev"
+   ],
+   "geometry": "centre points + pseudo-OBB (NOT human geometry)"
+  },
+  {
+   "ds": "cowc30",
+   "source_image": "COWC_Vaihingen_ISPRS",
+   "tiles": 25,
+   "objects": 632,
+   "v1_pool": [
+    "C_downstream_detector_dev"
+   ],
+   "geometry": "centre points + pseudo-OBB (NOT human geometry)"
+  },
+  {
+   "ds": "cowc60",
+   "source_image": "COWC_Vaihingen_ISPRS",
+   "tiles": 28,
+   "objects": 2663,
+   "v1_pool": [
+    "C_downstream_detector_dev"
+   ],
+   "geometry": "centre points + pseudo-OBB (NOT human geometry)"
+  },
+  {
+   "ds": "eagle25",
+   "source_image": "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+   "tiles": 14,
+   "objects": 59,
+   "v1_pool": [
+    "B_independent_validation"
+   ],
+   "geometry": "human_obb"
+  },
+  {
+   "ds": "eagle25",
+   "source_image": "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+   "tiles": 12,
+   "objects": 140,
+   "v1_pool": [
+    "A_agent_feedback"
+   ],
+   "geometry": "human_obb"
+  },
+  {
+   "ds": "eagle25",
+   "source_image": "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG",
+   "tiles": 13,
+   "objects": 263,
+   "v1_pool": [
+    "A_agent_feedback"
+   ],
+   "geometry": "human_obb"
+  }
+ ],
+ "on_box_cowc_training_imagery": {
+  "found": [],
+  "status": "NONE on the box. Only COWC Vaihingen (val city) tiles exist (v1 Pool C, 93 tiles at 15/30/60 cm, centre points only)."
+ },
+ "on_box_needs_refinement": {
+  "found": [],
+  "status": "NONE on the box (no needs_refinement folder, log, CSV or JSON). The original workflow (data_exploration/val_yolo_dataset.py, key M) MOVES image+label to <dataset_root>/needs_refinement/<split>/{images,labels}; it writes no log."
+ },
+ "staging_plan_missing_from_box": {
+  "files_needed_from_MosaGaming (not touched by this run)": [
+   "A:\\ISL-Research\\label-refiner\\datasets\\COWC_Points_512\\train\\{images,labels}  (00pure_geographic_splitter OUTPUT_DIR; Toronto/Selwyn/Utah tiles, YOLO point/placeholder labels)",
+   "<refined COWC training dataset root>\\train\\{images,labels}  (the refined OBB labels the detectors were trained on; exact root not recorded on the box)",
+   "<same dataset root>\\needs_refinement\\train\\{images,labels}  (tiles Bridgit rejected with val_yolo_dataset.py key M; exact root = whatever folder she selected in that tool)",
+   "the 'refined labels' conversion inputs used for YOLO11n-OBB / O2-RT-DETR training (to confirm the exact training label version)"
+  ],
+  "how": "Copy to the box (CopyToBox / tar via the user profile, never the C: drive), then run: /workspace/miniforge3/envs/reclaim/bin/python staging/stage_cowc.py --images <dir>/images --labels <dir>/labels --kind needs_refinement|training --name <name>. The stager refuses any Potsdam/Columbus/final_test path, groups tiles by source mosaic, assigns the v2 partition below, and writes datasets/staged/<name>/staged_manifest.json.",
+  "proposed_cowc_partitions": {
+   "cowc_dev_feedback": [
+    "Toronto_ISPRS",
+    "Selwyn_LINZ"
+   ],
+   "cowc_eval_fresh": [
+    "Utah_AGRC"
+   ],
+   "rule": "city-level (stricter than source-mosaic-level); needs_refinement tiles follow their city; the eval city is never queried for policy/ranker training; complete human-corrected tiles there become the FIRST fresh evaluation.",
+   "caveat": "COWC has no human OBB geometry, so the eval city needs complete manual correction of whole tiles before any annotation-quality number can be reported."
+  }
+ },
+ "eagle_images_that_would_need_explicit_unsealing": {
+  "lists": [
+   "/workspace/eagle-audit/manifests/optional_dev_validation.csv (24 images)",
+   "/workspace/eagle-audit/manifests/optional_dev_calibration.csv (57 images)"
+  ],
+  "status": "NOT used. pools_v1 pool D seals every EAGLE image outside the 3 authorized dev images; using any of these requires Bridgit's explicit authorization."
+ },
+ "partitions_v2": {
+  "eagle_loso": {
+   "purpose": "Repair-candidate ranking + acquisition screening with complete human geometry (simulated corrections = EAGLE human OBBs).",
+   "source_images": [
+    "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+    "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+    "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG"
+   ],
+   "folds": [
+    {
+     "fold": "LOSO_hold_2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+     "dev_source_images": [
+      "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+      "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG"
+     ],
+     "eval_source_image": "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+     "dev_tiles": 25,
+     "dev_objects": 403,
+     "eval_tiles": 14,
+     "eval_objects": 59,
+     "eval_tile_ids": [
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__0_1024",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__1024_1024",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__1536_0",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__1536_1024",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__1536_1536",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__1536_512",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__2048_1024",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__2048_1536",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__2048_512",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__2560_1024",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__2560_512",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__3072_1024",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__3072_512",
+      "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__512_1024"
+     ],
+     "freshness": "REUSED: was v1 Pool B (measured in v1 screening). NOT fresh independent validation for the modified method."
+    },
+    {
+     "fold": "LOSO_hold_2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+     "dev_source_images": [
+      "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+      "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG"
+     ],
+     "eval_source_image": "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+     "dev_tiles": 27,
+     "dev_objects": 322,
+     "eval_tiles": 12,
+     "eval_objects": 140,
+     "eval_tile_ids": [
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__0_0",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__0_1024",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__0_512",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__1024_0",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__1024_512",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__1536_0",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__1536_512",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__2048_0",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__2048_512",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__512_0",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__512_1024",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__512_512"
+     ],
+     "freshness": "Was v1 Pool A (agent development). Held out here only for transfer analysis; same 2012-04-26 flight as the other Tunnel image, so transfer evidence is weak."
+    },
+    {
+     "fold": "LOSO_hold_2012-04-26-Muenchen-Tunnel_4K0G0100.JPG",
+     "dev_source_images": [
+      "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+      "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG"
+     ],
+     "eval_source_image": "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG",
+     "dev_tiles": 26,
+     "dev_objects": 199,
+     "eval_tiles": 13,
+     "eval_objects": 263,
+     "eval_tile_ids": [
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__0_0",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__0_1024",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__0_512",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__1024_0",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__1024_1024",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__1024_512",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__1536_0",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__1536_1024",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__1536_512",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__2048_0",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__512_0",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__512_1024",
+      "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__512_512"
+     ],
+     "freshness": "Was v1 Pool A (agent development). Held out here only for transfer analysis; same 2012-04-26 flight as the other Tunnel image, so transfer evidence is weak."
+    }
+   ],
+   "honesty": "Only 3 authorized human-geometry source images exist on the box. Every one was already used in v1 (2 as Pool A, 1 as Pool B). These folds are therefore a RE-USED source-image-level screening, NOT fresh independent validation. Fresh evaluation requires the staged COWC eval city (manual tile corrections) or explicitly unsealed EAGLE images."
+  },
+  "primary_dev_eval": {
+   "dev": [
+    "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG",
+    "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG"
+   ],
+   "eval": [
+    "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg"
+   ],
+   "note": "= LOSO fold holding out yp3x0909 (ex-Pool B, REUSED)."
+  },
+  "cowc_vaihingen_val": {
+   "purpose": "unchanged v1 Pool C (downstream detector dev). Used here ONLY as a read-only GUI demo (feedback writes disabled).",
+   "tiles": 93
+  },
+  "cowc_staged_pending": "see staging_plan_missing_from_box.proposed_cowc_partitions"
+ }
+}

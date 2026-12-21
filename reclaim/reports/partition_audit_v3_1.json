@@ -1,0 +1,1066 @@
+{
+ "version": "reclaim_v3_1_partition_audit",
+ "created": "2026-12-17 16:06:19 -0500",
+ "machine": "MosaGaming",
+ "staged_manifest": "A:\\ISL-Research\\label-refiner-reclaim\\reclaim\\manifests\\cowc_v3_staged_manifest.json",
+ "staged_manifest_sha256": "3e1f27a1ba218366957e1b607b45412498c452dafd097aa50666564d36e821d0",
+ "points_root": "A:\\ISL-Research\\label-refiner\\datasets\\COWC_Points_512\\train",
+ "inventory_by_mosaic_on_disk": {
+  "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004": {
+   "tiles": 1032,
+   "lattice_tiles": 265,
+   "dots": 4110,
+   "lattice_dots": 1033
+  },
+  "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001": {
+   "tiles": 87,
+   "lattice_tiles": 22,
+   "dots": 168,
+   "lattice_dots": 41
+  },
+  "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003": {
+   "tiles": 235,
+   "lattice_tiles": 57,
+   "dots": 450,
+   "lattice_dots": 119
+  },
+  "Toronto_ISPRS_03553": {
+   "tiles": 970,
+   "lattice_tiles": 252,
+   "dots": 8584,
+   "lattice_dots": 2193
+  },
+  "Toronto_ISPRS_03559": {
+   "tiles": 1133,
+   "lattice_tiles": 291,
+   "dots": 13980,
+   "lattice_dots": 3624
+  },
+  "Toronto_ISPRS_03747": {
+   "tiles": 1070,
+   "lattice_tiles": 274,
+   "dots": 14586,
+   "lattice_dots": 3673
+  },
+  "Utah_AGRC_12TVK220980-CROP": {
+   "tiles": 488,
+   "lattice_tiles": 133,
+   "dots": 2308,
+   "lattice_dots": 709
+  },
+  "Utah_AGRC_12TVL120100-CROP": {
+   "tiles": 80,
+   "lattice_tiles": 18,
+   "dots": 228,
+   "lattice_dots": 59
+  },
+  "Utah_AGRC_12TVL160640-CROP": {
+   "tiles": 284,
+   "lattice_tiles": 78,
+   "dots": 11274,
+   "lattice_dots": 2857
+  },
+  "Utah_AGRC_12TVL160660-CROP": {
+   "tiles": 213,
+   "lattice_tiles": 60,
+   "dots": 1956,
+   "lattice_dots": 515
+  },
+  "Utah_AGRC_12TVL180140": {
+   "tiles": 557,
+   "lattice_tiles": 134,
+   "dots": 3080,
+   "lattice_dots": 802
+  },
+  "Utah_AGRC_12TVL200180": {
+   "tiles": 414,
+   "lattice_tiles": 115,
+   "dots": 2889,
+   "lattice_dots": 748
+  },
+  "Utah_AGRC_12TVL220180-CROP": {
+   "tiles": 174,
+   "lattice_tiles": 46,
+   "dots": 584,
+   "lattice_dots": 149
+  },
+  "Utah_AGRC_12TVL220360-CROP": {
+   "tiles": 584,
+   "lattice_tiles": 145,
+   "dots": 2122,
+   "lattice_dots": 535
+  },
+  "Utah_AGRC_12TVL240120": {
+   "tiles": 2393,
+   "lattice_tiles": 614,
+   "dots": 51505,
+   "lattice_dots": 13188
+  }
+ },
+ "inventory_matches_staged_manifest": {
+  "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004": true,
+  "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001": true,
+  "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003": true,
+  "Toronto_ISPRS_03553": true,
+  "Toronto_ISPRS_03559": true,
+  "Toronto_ISPRS_03747": true,
+  "Utah_AGRC_12TVK220980-CROP": true,
+  "Utah_AGRC_12TVL120100-CROP": true,
+  "Utah_AGRC_12TVL160640-CROP": true,
+  "Utah_AGRC_12TVL160660-CROP": true,
+  "Utah_AGRC_12TVL180140": true,
+  "Utah_AGRC_12TVL200180": true,
+  "Utah_AGRC_12TVL220180-CROP": true,
+  "Utah_AGRC_12TVL220360-CROP": true,
+  "Utah_AGRC_12TVL240120": true
+ },
+ "n_train_tiles": 9714,
+ "label_sha_mismatch_vs_manifest": [],
+ "tiles_missing_in_manifest": [],
+ "exact_duplicate_image_groups": 0,
+ "exact_duplicates_across_mosaics": [],
+ "near_duplicate_lattice_tiles_across_mosaics": [],
+ "n_near_duplicates_across_mosaics": 0,
+ "n_lattice_thumbnails": 2504,
+ "geo_overlap_method": "ORB(8000)+ratio 0.75+RANSAC similarity on 1/4-scale lattice mosaics; threshold = max(2 x cross-city noise floor, 0.2 x weakest same-mosaic positive control, 60)",
+ "geo_positive_controls_inliers": {
+  "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004": 3106,
+  "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001": 1917,
+  "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003": 2214,
+  "Toronto_ISPRS_03553": 2125,
+  "Toronto_ISPRS_03559": 1622,
+  "Toronto_ISPRS_03747": 1974,
+  "Utah_AGRC_12TVK220980-CROP": 1584,
+  "Utah_AGRC_12TVL120100-CROP": 3481,
+  "Utah_AGRC_12TVL160640-CROP": 2810,
+  "Utah_AGRC_12TVL160660-CROP": 969,
+  "Utah_AGRC_12TVL180140": 1346,
+  "Utah_AGRC_12TVL200180": 1950,
+  "Utah_AGRC_12TVL220180-CROP": 3161,
+  "Utah_AGRC_12TVL220360-CROP": 2061,
+  "Utah_AGRC_12TVL240120": 1948
+ },
+ "geo_cross_city_noise_floor_inliers": 43,
+ "geo_flag_threshold_inliers": 193,
+ "geo_overlap_pairs": [
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "same_city": true,
+   "ratio_matches": 144,
+   "ransac_inliers": 9,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "same_city": true,
+   "ratio_matches": 125,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Toronto_ISPRS_03553",
+   "same_city": false,
+   "ratio_matches": 140,
+   "ransac_inliers": 13,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Toronto_ISPRS_03559",
+   "same_city": false,
+   "ratio_matches": 121,
+   "ransac_inliers": 40,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Toronto_ISPRS_03747",
+   "same_city": false,
+   "ratio_matches": 117,
+   "ransac_inliers": 27,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Utah_AGRC_12TVK220980-CROP",
+   "same_city": false,
+   "ratio_matches": 172,
+   "ransac_inliers": 18,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Utah_AGRC_12TVL120100-CROP",
+   "same_city": false,
+   "ratio_matches": 112,
+   "ransac_inliers": 11,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Utah_AGRC_12TVL160640-CROP",
+   "same_city": false,
+   "ratio_matches": 121,
+   "ransac_inliers": 11,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Utah_AGRC_12TVL160660-CROP",
+   "same_city": false,
+   "ratio_matches": 117,
+   "ransac_inliers": 19,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Utah_AGRC_12TVL180140",
+   "same_city": false,
+   "ratio_matches": 141,
+   "ransac_inliers": 6,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": false,
+   "ratio_matches": 159,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": false,
+   "ratio_matches": 134,
+   "ransac_inliers": 11,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": false,
+   "ratio_matches": 147,
+   "ransac_inliers": 9,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": false,
+   "ratio_matches": 131,
+   "ransac_inliers": 29,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "same_city": true,
+   "ratio_matches": 157,
+   "ransac_inliers": 6,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Toronto_ISPRS_03553",
+   "same_city": false,
+   "ratio_matches": 127,
+   "ransac_inliers": 9,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Toronto_ISPRS_03559",
+   "same_city": false,
+   "ratio_matches": 113,
+   "ransac_inliers": 40,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Toronto_ISPRS_03747",
+   "same_city": false,
+   "ratio_matches": 107,
+   "ransac_inliers": 22,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Utah_AGRC_12TVK220980-CROP",
+   "same_city": false,
+   "ratio_matches": 142,
+   "ransac_inliers": 9,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Utah_AGRC_12TVL120100-CROP",
+   "same_city": false,
+   "ratio_matches": 137,
+   "ransac_inliers": 7,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Utah_AGRC_12TVL160640-CROP",
+   "same_city": false,
+   "ratio_matches": 160,
+   "ransac_inliers": 7,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Utah_AGRC_12TVL160660-CROP",
+   "same_city": false,
+   "ratio_matches": 118,
+   "ransac_inliers": 7,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Utah_AGRC_12TVL180140",
+   "same_city": false,
+   "ratio_matches": 139,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": false,
+   "ratio_matches": 156,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": false,
+   "ratio_matches": 154,
+   "ransac_inliers": 6,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": false,
+   "ratio_matches": 139,
+   "ransac_inliers": 8,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": false,
+   "ratio_matches": 121,
+   "ransac_inliers": 14,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Toronto_ISPRS_03553",
+   "same_city": false,
+   "ratio_matches": 141,
+   "ransac_inliers": 14,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Toronto_ISPRS_03559",
+   "same_city": false,
+   "ratio_matches": 128,
+   "ransac_inliers": 43,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Toronto_ISPRS_03747",
+   "same_city": false,
+   "ratio_matches": 135,
+   "ransac_inliers": 31,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Utah_AGRC_12TVK220980-CROP",
+   "same_city": false,
+   "ratio_matches": 166,
+   "ransac_inliers": 14,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Utah_AGRC_12TVL120100-CROP",
+   "same_city": false,
+   "ratio_matches": 142,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Utah_AGRC_12TVL160640-CROP",
+   "same_city": false,
+   "ratio_matches": 152,
+   "ransac_inliers": 8,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Utah_AGRC_12TVL160660-CROP",
+   "same_city": false,
+   "ratio_matches": 131,
+   "ransac_inliers": 9,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Utah_AGRC_12TVL180140",
+   "same_city": false,
+   "ratio_matches": 158,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": false,
+   "ratio_matches": 172,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": false,
+   "ratio_matches": 183,
+   "ransac_inliers": 9,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": false,
+   "ratio_matches": 155,
+   "ransac_inliers": 9,
+   "overlap_flag": false
+  },
+  {
+   "a": "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": false,
+   "ratio_matches": 183,
+   "ransac_inliers": 37,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Toronto_ISPRS_03559",
+   "same_city": true,
+   "ratio_matches": 88,
+   "ransac_inliers": 6,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Toronto_ISPRS_03747",
+   "same_city": true,
+   "ratio_matches": 75,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Utah_AGRC_12TVK220980-CROP",
+   "same_city": false,
+   "ratio_matches": 75,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Utah_AGRC_12TVL120100-CROP",
+   "same_city": false,
+   "ratio_matches": 85,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Utah_AGRC_12TVL160640-CROP",
+   "same_city": false,
+   "ratio_matches": 77,
+   "ransac_inliers": 6,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Utah_AGRC_12TVL160660-CROP",
+   "same_city": false,
+   "ratio_matches": 68,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Utah_AGRC_12TVL180140",
+   "same_city": false,
+   "ratio_matches": 68,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": false,
+   "ratio_matches": 65,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": false,
+   "ratio_matches": 69,
+   "ransac_inliers": 3,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": false,
+   "ratio_matches": 74,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03553",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": false,
+   "ratio_matches": 92,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03559",
+   "b": "Toronto_ISPRS_03747",
+   "same_city": true,
+   "ratio_matches": 46,
+   "ransac_inliers": 3,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03559",
+   "b": "Utah_AGRC_12TVK220980-CROP",
+   "same_city": false,
+   "ratio_matches": 43,
+   "ransac_inliers": 3,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03559",
+   "b": "Utah_AGRC_12TVL120100-CROP",
+   "same_city": false,
+   "ratio_matches": 33,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03559",
+   "b": "Utah_AGRC_12TVL160640-CROP",
+   "same_city": false,
+   "ratio_matches": 42,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03559",
+   "b": "Utah_AGRC_12TVL160660-CROP",
+   "same_city": false,
+   "ratio_matches": 33,
+   "ransac_inliers": 3,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03559",
+   "b": "Utah_AGRC_12TVL180140",
+   "same_city": false,
+   "ratio_matches": 38,
+   "ransac_inliers": 2,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03559",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": false,
+   "ratio_matches": 36,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03559",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": false,
+   "ratio_matches": 38,
+   "ransac_inliers": 2,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03559",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": false,
+   "ratio_matches": 35,
+   "ransac_inliers": 2,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03559",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": false,
+   "ratio_matches": 31,
+   "ransac_inliers": 2,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03747",
+   "b": "Utah_AGRC_12TVK220980-CROP",
+   "same_city": false,
+   "ratio_matches": 60,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03747",
+   "b": "Utah_AGRC_12TVL120100-CROP",
+   "same_city": false,
+   "ratio_matches": 49,
+   "ransac_inliers": 3,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03747",
+   "b": "Utah_AGRC_12TVL160640-CROP",
+   "same_city": false,
+   "ratio_matches": 43,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03747",
+   "b": "Utah_AGRC_12TVL160660-CROP",
+   "same_city": false,
+   "ratio_matches": 56,
+   "ransac_inliers": 3,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03747",
+   "b": "Utah_AGRC_12TVL180140",
+   "same_city": false,
+   "ratio_matches": 33,
+   "ransac_inliers": 2,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03747",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": false,
+   "ratio_matches": 47,
+   "ransac_inliers": 2,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03747",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": false,
+   "ratio_matches": 58,
+   "ransac_inliers": 7,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03747",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": false,
+   "ratio_matches": 47,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Toronto_ISPRS_03747",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": false,
+   "ratio_matches": 44,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVK220980-CROP",
+   "b": "Utah_AGRC_12TVL120100-CROP",
+   "same_city": true,
+   "ratio_matches": 69,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVK220980-CROP",
+   "b": "Utah_AGRC_12TVL160640-CROP",
+   "same_city": true,
+   "ratio_matches": 67,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVK220980-CROP",
+   "b": "Utah_AGRC_12TVL160660-CROP",
+   "same_city": true,
+   "ratio_matches": 83,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVK220980-CROP",
+   "b": "Utah_AGRC_12TVL180140",
+   "same_city": true,
+   "ratio_matches": 74,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVK220980-CROP",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": true,
+   "ratio_matches": 88,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVK220980-CROP",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": true,
+   "ratio_matches": 89,
+   "ransac_inliers": 7,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVK220980-CROP",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": true,
+   "ratio_matches": 77,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVK220980-CROP",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": true,
+   "ratio_matches": 83,
+   "ransac_inliers": 7,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL120100-CROP",
+   "b": "Utah_AGRC_12TVL160640-CROP",
+   "same_city": true,
+   "ratio_matches": 117,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL120100-CROP",
+   "b": "Utah_AGRC_12TVL160660-CROP",
+   "same_city": true,
+   "ratio_matches": 130,
+   "ransac_inliers": 12,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL120100-CROP",
+   "b": "Utah_AGRC_12TVL180140",
+   "same_city": true,
+   "ratio_matches": 186,
+   "ransac_inliers": 7,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL120100-CROP",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": true,
+   "ratio_matches": 163,
+   "ransac_inliers": 6,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL120100-CROP",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": true,
+   "ratio_matches": 153,
+   "ransac_inliers": 6,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL120100-CROP",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": true,
+   "ratio_matches": 123,
+   "ransac_inliers": 6,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL120100-CROP",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": true,
+   "ratio_matches": 117,
+   "ransac_inliers": 16,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160640-CROP",
+   "b": "Utah_AGRC_12TVL160660-CROP",
+   "same_city": true,
+   "ratio_matches": 75,
+   "ransac_inliers": 7,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160640-CROP",
+   "b": "Utah_AGRC_12TVL180140",
+   "same_city": true,
+   "ratio_matches": 63,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160640-CROP",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": true,
+   "ratio_matches": 63,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160640-CROP",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": true,
+   "ratio_matches": 64,
+   "ransac_inliers": 3,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160640-CROP",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": true,
+   "ratio_matches": 64,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160640-CROP",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": true,
+   "ratio_matches": 75,
+   "ransac_inliers": 10,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160660-CROP",
+   "b": "Utah_AGRC_12TVL180140",
+   "same_city": true,
+   "ratio_matches": 130,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160660-CROP",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": true,
+   "ratio_matches": 109,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160660-CROP",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": true,
+   "ratio_matches": 109,
+   "ransac_inliers": 11,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160660-CROP",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": true,
+   "ratio_matches": 93,
+   "ransac_inliers": 4,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL160660-CROP",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": true,
+   "ratio_matches": 99,
+   "ransac_inliers": 6,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL180140",
+   "b": "Utah_AGRC_12TVL200180",
+   "same_city": true,
+   "ratio_matches": 201,
+   "ransac_inliers": 5,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL180140",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": true,
+   "ratio_matches": 176,
+   "ransac_inliers": 8,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL180140",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": true,
+   "ratio_matches": 192,
+   "ransac_inliers": 7,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL180140",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": true,
+   "ratio_matches": 205,
+   "ransac_inliers": 32,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL200180",
+   "b": "Utah_AGRC_12TVL220180-CROP",
+   "same_city": true,
+   "ratio_matches": 182,
+   "ransac_inliers": 10,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL200180",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": true,
+   "ratio_matches": 178,
+   "ransac_inliers": 10,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL200180",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": true,
+   "ratio_matches": 192,
+   "ransac_inliers": 43,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL220180-CROP",
+   "b": "Utah_AGRC_12TVL220360-CROP",
+   "same_city": true,
+   "ratio_matches": 153,
+   "ransac_inliers": 8,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL220180-CROP",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": true,
+   "ratio_matches": 131,
+   "ransac_inliers": 16,
+   "overlap_flag": false
+  },
+  {
+   "a": "Utah_AGRC_12TVL220360-CROP",
+   "b": "Utah_AGRC_12TVL240120",
+   "same_city": true,
+   "ratio_matches": 93,
+   "ransac_inliers": 12,
+   "overlap_flag": false
+  }
+ ],
+ "geo_overlap_flagged": [],
+ "allocation_nonlattice_tiles": [],
+ "allocation_overlapping_tile_pairs": [],
+ "tiles_in_multiple_buckets": {
+  "Utah_AGRC_12TVL120100-CROP_patch_3072_4096": [
+   "cowc_reference_utah",
+   "iaa_repeat"
+  ],
+  "Utah_AGRC_12TVL120100-CROP_patch_7680_4096": [
+   "cowc_reference_utah",
+   "iaa_repeat"
+  ],
+  "Utah_AGRC_12TVL160660-CROP_patch_512_4096": [
+   "cowc_reference_utah",
+   "iaa_repeat"
+  ],
+  "Utah_AGRC_12TVL180140_patch_10240_8192": [
+   "cowc_reference_utah",
+   "iaa_repeat"
+  ],
+  "Utah_AGRC_12TVL220180-CROP_patch_2048_5120": [
+   "cowc_reference_utah",
+   "iaa_repeat"
+  ],
+  "Utah_AGRC_12TVL220180-CROP_patch_3072_1536": [
+   "cowc_reference_utah",
+   "iaa_repeat"
+  ],
+  "Utah_AGRC_12TVL220180-CROP_patch_3072_2048": [
+   "cowc_reference_utah",
+   "iaa_repeat"
+  ],
+  "Utah_AGRC_12TVL220360-CROP_patch_5632_3584": [
+   "cowc_reference_utah",
+   "iaa_repeat"
+  ],
+  "Utah_AGRC_12TVL240120_patch_2048_10240": [
+   "cowc_reference_utah",
+   "iaa_repeat"
+  ],
+  "Utah_AGRC_12TVL240120_patch_9216_8704": [
+   "cowc_reference_utah",
+   "iaa_repeat"
+  ],
+  "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_4608_4096": [
+   "cowc_reference_heldout_dev_mosaics",
+   "iaa_repeat"
+  ],
+  "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004_patch_10752_8192": [
+   "cowc_reference_heldout_dev_mosaics",
+   "iaa_repeat"
+  ]
+ },
+ "tiles_in_multiple_buckets_not_iaa_repeat_of_reference": {},
+ "allocated_object_ids": 2839,
+ "allocated_object_ids_unique": true,
+ "vaihingen": {
+  "val_root": "A:\\ISL-Research\\label-refiner\\datasets\\COWC_Points_512\\val",
+  "n_label_files": 1331,
+  "n_vaihingen": 1331,
+  "n_non_vaihingen_files_not_opened": 0,
+  "inventory_by_mosaic": {
+   "Vaihingen_ISPRS_TOP_Mosaic_09cm_scaled_15cm_Gray": {
+    "tiles": 1331,
+    "lattice_tiles": 333,
+    "dots": 11316,
+    "lattice_dots": 2832
+   }
+  },
+  "totals": {
+   "tiles": 1331,
+   "lattice_tiles": 333,
+   "dots": 11316,
+   "lattice_dots": 2832
+  },
+  "images_hashed": 1331,
+  "duplicates_with_train": []
+ },
+ "runtime_s": 20.4
+}

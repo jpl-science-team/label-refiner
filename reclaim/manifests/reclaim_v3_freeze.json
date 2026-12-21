@@ -1,0 +1,1497 @@
+{
+ "version": "reclaim_v3_freeze",
+ "written": "2026-12-17 14:29:59 -0500",
+ "written_before": "ANY real-human annotation; no v3 result exists. Changing anything below requires a new, dated freeze (v3.1) that keeps this file.",
+ "authorized_by": [
+  "[t653u]",
+  "[t654u]"
+ ],
+ "preserved": "All v1/v2 scripts, manifests, caches, results and negative findings (v2 R6 acquisition failure: tile completion beat recovery deficit and union bound) are kept verbatim. Previous Pool B / EAGLE LOSO results are NOT fresh validation.",
+ "initial_policy": {
+  "neural": {
+   "class": "agent/policy/neural_ranker_v3.NeuralRankerV3",
+   "auxiliary_quality_head": false,
+   "objective": "ListNet(softmax(s), softmax(IoU/0.05)) for full vectors; BCE(sigmoid(s_shown), success) for partial labels",
+   "hparams": {
+    "hidden": [
+     64,
+     32
+    ],
+    "dropout": 0.1,
+    "temp": 0.05,
+    "epochs": 300,
+    "lr": 0.001,
+    "wd": 0.0001,
+    "w_partial": 1.0
+   },
+   "seed": 0,
+   "removed_aux_reason": "v2: neural_no_aux 0.7998 vs 0.7992 mean IoU, 0.8541 vs 0.8524 frac>=0.7; aux success head ECE 0.092 vs logistic 0.041"
+  },
+  "features": {
+   "layout": "v2 [diag, diag - mean_K(diag), one-hot(12), descriptors] minus exclusions",
+   "excluded_diagnostics": [
+    "center_to_point",
+    "center_to_mask"
+   ],
+   "excluded_descriptors": [
+    "is_grayscale",
+    "clip_lo_frac",
+    "high_key",
+    "footprint_px",
+    "cand_center_off"
+   ],
+   "reason": "EAGLE label points are exact OBB centres (centre features leak reference information; v2 exploratory removal: 0.8000) and five descriptors have zero variance in the EAGLE init set (standardisation explodes on COWC). Found while integrating, BEFORE any COWC result."
+  },
+  "init_training": "all 462 objects of the 3 authorized EAGLE dev images, SIMULATED complete geometry (EAGLE expert OBBs), v2 candidates",
+  "artifacts": {
+   "v3_init_neural.pt": "50a2b791555a5643fc32901f8ce0f6ca7cc8876b5e5c01c8b62613b4e39f0ec6",
+   "v3_init_logistic.json": "6d9b2d0e320f69316440ff08076b2e91886eb929ea412b3e558e6ad30c67e666",
+   "eagle_init_training_set.npz": "c13a734f02752dc995942dec8b2db599dd67bb1ba24ed0ad9ad4fd6e0eb7256c"
+  },
+  "baselines": [
+   "feature-matched logistic (logistic_per_procedure_plus_diag, same candidate information) - in EVERY learning curve",
+   "static_rules (v1 RULES)",
+   "static_best_fixed",
+   "stateless_diagnostics (training-free)",
+   "B0 keep original Label Refiner box",
+   "oracle (reference-only upper line)"
+  ],
+  "update_rule": "refit from scratch on EAGLE init set + all trainable COWC dev records (latest decision per vehicle), same hparams, seed 0; immutable versions v3_rN",
+  "auto_accept": false
+ },
+ "repair_procedures": [
+  "keep_original",
+  "lr_two_pass@clahe",
+  "lr_two_pass@gamma_correction",
+  "lr_two_pass@percentile_norm",
+  "lr_two_pass@gray_to_rgb_variants",
+  "sam_multimask_plausible@clahe",
+  "sam_alt_axis_points",
+  "sam_negative_flanks",
+  "shadow_exclusion_refit",
+  "symmetric_pca_refit",
+  "contour_local@clahe",
+  "size_prior_clamp"
+ ],
+ "dataset_partitions": {
+  "cowc_dev_feedback": {
+   "cities": [
+    "Toronto_ISPRS",
+    "Selwyn_LINZ"
+   ],
+   "source_mosaics": null,
+   "use": "feedback pool + pilot (pilot excluded from analysis)"
+  },
+  "cowc_eval_heldout_mosaic": {
+   "note": "one Toronto + one Selwyn mosaic drawn by seed and held out from feedback; blinded reference only"
+  },
+  "cowc_eval_fresh": {
+   "cities": [
+    "Utah_AGRC"
+   ],
+   "use": "blinded independent reference only; never updates the policy (hard-blocked + unit-tested)"
+  },
+  "eagle_authorized_dev": {
+   "source_images": [
+    "2008-11-28-Muenchen-Verkehr-mitte-yp3x0909.jpg",
+    "2012-04-26-Muenchen-Tunnel_4K0G0080.JPG",
+    "2012-04-26-Muenchen-Tunnel_4K0G0100.JPG"
+   ]
+  },
+  "forbidden": {
+   "cowc": [
+    "Potsdam_ISPRS",
+    "Columbus_CSUAV_AFRL",
+    "Vaihingen_ISPRS (val: never for training/feedback)"
+   ],
+   "eagle": "every EAGLE image outside the 3 authorized dev images (optional_final_test.csv sealed; dev_calibration / dev_validation need explicit approval, see eagle_authorization_request)"
+  },
+  "split_unit": "source mosaic / source image (never vehicles or overlapping tiles); only 512-px lattice tiles (no overlap) are allocated"
+ },
+ "cowc_staging": {
+  "manifest": "manifests/cowc_v3_staged_manifest.json",
+  "sha256": "3e1f27a1ba218366957e1b607b45412498c452dafd097aa50666564d36e821d0",
+  "label_refiner_variant": "VS (datasets_refined/COWC_512_VS = labels of datasets_refined/yolo_obb/VS used for detector training)",
+  "point_source": {
+   "cowc_dot": "original COWC dot (verbatim)",
+   "eagle_box_center": "exact EAGLE expert OBB centre (simulations)",
+   "lr_obb_center": "LR box without a dot",
+   "human_added": "missing vehicle added by the annotator"
+  }
+ },
+ "campaign": {
+  "principle": "single planned campaign; every manual annotation collected ONCE into an append-only hash-chained JSONL (logs/v3/<bucket>/<round>__<pass>.jsonl) replayed by every evaluation and ablation",
+  "order": [
+   "pilot_usability",
+   "cowc_reference_utah",
+   "cowc_reference_heldout_dev_mosaics",
+   "eagle_blinded_agreement",
+   "cowc_feedback_pool",
+   "eagle_human_verification",
+   "iaa_repeat"
+  ],
+  "order_reason": "blinded references first so the annotator has not yet seen agent proposals on COWC imagery; IAA repeat last (>= 7 days after pass 1)",
+  "planning_rates": {
+   "blinded_reference_s_per_vehicle": 12,
+   "feedback_s_per_vehicle": 8,
+   "tile_overhead_s": 30
+  },
+  "buckets": {
+   "pilot_usability": {
+    "mode": "pilot",
+    "tiles": 8,
+    "est_vehicles": 160,
+    "est_hours": 0.42,
+    "use": "GUI usability + timing calibration only; EXCLUDED from every formal evaluation, learning curve and policy update",
+    "by_city": {
+     "Toronto_ISPRS": 4,
+     "Selwyn_LINZ": 4
+    },
+    "by_mosaic": {
+     "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001": [
+      2,
+      4
+     ],
+     "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003": [
+      2,
+      19
+     ],
+     "Toronto_ISPRS_03553": [
+      2,
+      77
+     ],
+     "Toronto_ISPRS_03559": [
+      2,
+      60
+     ]
+    },
+    "density": {
+     "dense(>=40)": 2,
+     "medium(10-39)": 3,
+     "sparse(<10)": 3
+    }
+   },
+   "cowc_feedback_pool": {
+    "mode": "dev_feedback",
+    "tiles": 95,
+    "est_vehicles": 961,
+    "est_hours": 2.93,
+    "use": "real human feedback (approve / keep / complete correction / duplicate / missing); the ONLY data allowed to update the policy",
+    "by_city": {
+     "Toronto_ISPRS": 50,
+     "Selwyn_LINZ": 45
+    },
+    "by_mosaic": {
+     "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0001": [
+      20,
+      37
+     ],
+     "Selwyn_LINZ_Selwyn_BX22_Tile_RIGHT_15cm_0003": [
+      25,
+      45
+     ],
+     "Toronto_ISPRS_03553": [
+      25,
+      339
+     ],
+     "Toronto_ISPRS_03559": [
+      25,
+      540
+     ]
+    },
+    "density": {
+     "dense(>=40)": 9,
+     "medium(10-39)": 21,
+     "sparse(<10)": 65
+    }
+   },
+   "cowc_reference_utah": {
+    "mode": "blinded_reference",
+    "tiles": 54,
+    "est_vehicles": 1356,
+    "est_hours": 4.97,
+    "use": "PRIMARY independent geometric reference (fresh city, 9 source mosaics x 6 tiles, density-stratified); never trains",
+    "by_city": {
+     "Utah_AGRC": 54
+    },
+    "by_mosaic": {
+     "Utah_AGRC_12TVK220980-CROP": [
+      6,
+      135
+     ],
+     "Utah_AGRC_12TVL120100-CROP": [
+      6,
+      26
+     ],
+     "Utah_AGRC_12TVL160640-CROP": [
+      6,
+      272
+     ],
+     "Utah_AGRC_12TVL160660-CROP": [
+      6,
+      101
+     ],
+     "Utah_AGRC_12TVL180140": [
+      6,
+      154
+     ],
+     "Utah_AGRC_12TVL200180": [
+      6,
+      205
+     ],
+     "Utah_AGRC_12TVL220180-CROP": [
+      6,
+      48
+     ],
+     "Utah_AGRC_12TVL220360-CROP": [
+      6,
+      161
+     ],
+     "Utah_AGRC_12TVL240120": [
+      6,
+      254
+     ]
+    },
+    "density": {
+     "dense(>=40)": 12,
+     "medium(10-39)": 20,
+     "sparse(<10)": 22
+    }
+   },
+   "cowc_reference_heldout_dev_mosaics": {
+    "mode": "blinded_reference",
+    "tiles": 20,
+    "est_vehicles": 362,
+    "est_hours": 1.37,
+    "use": "within-city cross-mosaic reference (Toronto + Selwyn mosaics never used for feedback); never trains",
+    "by_city": {
+     "Toronto_ISPRS": 10,
+     "Selwyn_LINZ": 10
+    },
+    "by_mosaic": {
+     "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004": [
+      10,
+      80
+     ],
+     "Toronto_ISPRS_03747": [
+      10,
+      282
+     ]
+    },
+    "density": {
+     "dense(>=40)": 4,
+     "medium(10-39)": 8,
+     "sparse(<10)": 8
+    }
+   },
+   "iaa_repeat": {
+    "mode": "blinded_reference (second pass, pass_id=iaa_repeat)",
+    "tiles": 12,
+    "est_vehicles": 217,
+    "est_hours": 0.82,
+    "use": "intra-annotator consistency: 12 reference tiles re-annotated >= 7 days after the first pass, logged separately, never replaces pass p1; optional second annotator uses the same tiles with --annotator",
+    "by_city": {
+     "Selwyn_LINZ": 2,
+     "Utah_AGRC": 10
+    },
+    "by_mosaic": {
+     "Selwyn_LINZ_Selwyn_BX22_Tile_LEFT_15cm_0004": [
+      2,
+      25
+     ],
+     "Utah_AGRC_12TVL120100-CROP": [
+      2,
+      12
+     ],
+     "Utah_AGRC_12TVL160660-CROP": [
+      1,
+      21
+     ],
+     "Utah_AGRC_12TVL180140": [
+      1,
+      49
+     ],
+     "Utah_AGRC_12TVL220180-CROP": [
+      3,
+      14
+     ],
+     "Utah_AGRC_12TVL220360-CROP": [
+      1,
+      49
+     ],
+     "Utah_AGRC_12TVL240120": [
+      2,
+      47
+     ]
+    },
+    "density": {
+     "sparse(<10)": 5,
+     "medium(10-39)": 5,
+     "dense(>=40)": 2
+    }
+   },
+   "eagle_human_verification": {
+    "mode": "eagle_verification",
+    "tiles": 5,
+    "est_vehicles": 77,
+    "est_hours": 0.21,
+    "tile_ids": [
+     "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__512_1024",
+     "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__1536_512",
+     "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__1024_512",
+     "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__1024_0",
+     "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__0_1024"
+    ],
+    "use": "real human timing + agreement of verified geometry vs existing EAGLE expert OBBs (calibrates the simulated cost model 1 vs 4); never trains; no relabelling of new EAGLE images"
+   },
+   "eagle_blinded_agreement": {
+    "mode": "blinded_reference",
+    "tiles": 6,
+    "est_vehicles": 58,
+    "est_hours": 0.24,
+    "tile_ids": [
+     "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__2048_1024",
+     "eagle25__2008-11-28-Muenchen-Verkehr-mitte-yp3x0909__2048_512",
+     "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__2048_512",
+     "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0080__512_512",
+     "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__1536_1024",
+     "eagle25__2012-04-26-Muenchen-Tunnel_4K0G0100__2048_0"
+    ],
+    "use": "human-vs-expert geometric agreement (reference noise floor) on already expert-annotated tiles; never trains"
+   }
+  },
+  "totals": {
+   "tiles": 200,
+   "est_vehicles": 3191,
+   "est_hours": 10.96
+  },
+  "pilot_recalibration": "after the pilot, ONLY the hour estimates may be updated from measured rates; tile allocation, criteria and analyses stay frozen"
+ },
+ "session_protocol": {
+  "modes": {
+   "dev_feedback": "candidates ranked by the active NeuralRankerV3; logistic + stateless logged; decisions approve_candidate / keep_original / manual_correction (complete geometry) / mark_duplicate / not_vehicle / quarantine / add_missing / complete_tile",
+   "blinded_reference": "raw tile + independent points only; no LR boxes, candidates, rankings, f or policy; decisions reference_obb / mark_duplicate / not_vehicle / uncertain / add_missing / complete_tile"
+  },
+  "timing": "active_ms (idle gaps > 30 s excluded), t_decide_ms (selection -> decision or edit start), t_edit_ms (geometry editing)",
+  "policy_updates": "operational updates between feedback rounds only (R1 -> v3_r1 -> R2 ...); the evaluation harness retrains every condition from the same log"
+ },
+ "acquisition": {
+  "operational_default": "tile_completion",
+  "retained_for_comparison": [
+   "recovery_deficit",
+   "union_bound",
+   "uncertainty",
+   "random",
+   "alpha"
+  ],
+  "f_estimate": "1 - P_logistic(success | keep_original) from candidate diagnostics of the original box",
+  "cost_leakage_audit": "v1/v2 selection used only predicted f / p_best / C_h; oracle costs were charged after selection. Leakage was prevented only by convention (oracle fields in the same dicts); v3 enforces PUBLIC_FIELDS + reveal-after-selection (CostLeakError)."
+ },
+ "evaluation_criteria": {
+  "primary_metric": "exact polygon rotated IoU (Shapely) vs blinded human reference; tau = 0.70 (secondary 0.50)",
+  "complete_image": "Hungarian matching at IoU >= 0.5: precision, recall, F1, missing (FN), duplicates, matched mean IoU; unmatched LR boxes count as predictions",
+  "stratification": "every result per source mosaic, per city, per imaging condition (city | brightness bin dark<85 / normal / bright>170 mean grey | density bin <10 / 10-39 / >=40 dots); pooled CIs only by source-image cluster bootstrap (2000, seed 0)",
+  "matched_time_budgets_s": [
+   0,
+   300,
+   600,
+   1200,
+   2400,
+   4800,
+   "all"
+  ],
+  "order_seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "order_unit": "tile",
+  "supervision_regimes": {
+   "full": "IoU of all 12 candidates vs final human geometry; cost = active_ms",
+   "partial": "binary outcome of the proposed candidate (+ keep success); cost = t_decide_ms"
+  },
+  "decision_rules": {
+   "H1_conversion_on_real_COWC": "full-feedback NeuralRankerV3 beats the best of {static_rules, static_best_fixed, stateless_diagnostics, v3_init} on Utah mean IoU by >= 0.010 AND frac>=0.7 by >= 0.020 with the source-image bootstrap CI lower bound > 0",
+   "H2_full_vs_partial": "at the largest common time budget full-vector beats partial on Utah mean IoU (CI lower bound > 0) for the neural ranker; reported for logistic too",
+   "H3_neural_vs_logistic": "neural beats feature-matched logistic at >= 4 of the 6 finite time budgets AND at 'all'",
+   "H4_corrections_vs_approvals": "gain over v3_init per human hour higher for correction-derived than approval-derived full vectors, and at matched time",
+   "H5_transfer": "H1 holds on >= 6 of 9 Utah source mosaics individually and on the held-out dev mosaics",
+   "H6_complete_image": "complete-image F1 after the feedback-trained policy >= F1 of the Label Refiner output (B0) on Utah",
+   "negative_results": "every failed rule is reported as failed; thresholds are not changed after results"
+  }
+ },
+ "feedback_efficiency": {
+  "complete_correction_budgets": [
+   0,
+   25,
+   50,
+   100,
+   200,
+   "all"
+  ],
+  "real_cowc": "cumulative complete manual corrections in logged order (+5 tile permutations); a budget not reached by the campaign is reported as NOT REACHED, never extrapolated",
+  "simulated_eagle": "the same budgets with EAGLE expert geometry revealed as SIMULATED corrections on authorized EAGLE images (separate table, labelled SIMULATED)",
+  "downstream": "selected detector learning curves at budgets 0 / 50 / 200 / all once detector training is authorized"
+ },
+ "annotation_ablations": {
+  "a_no_feedback_updates": "v3_init frozen",
+  "b_no_full_vector_supervision": "partial binary labels only (matched time)",
+  "c_no_candidate_diagnostics": "NeuralRankerV3 on procedure one-hot + descriptors only",
+  "d_no_neural_ranking": "feature-matched logistic",
+  "e_no_prioritized_query_selection": "random / alpha instead of tile completion in the leak-free acquisition replay (logged costs revealed after selection)",
+  "f_no_adaptive_repair_selection": "single best fixed procedure",
+  "budget_matching": "identical candidates (compute fixed: 12 procedures + 1 SAM decode per candidate) and identical human-time budgets"
+ },
+ "eagle_weak_supervision_benchmark": {
+  "status": "DESIGN ONLY - needs Bridgit's explicit approval of additional EAGLE images (eagle_authorization_request) and detector-training authorization",
+  "conditions": {
+   "E0": "original EAGLE expert OBBs (reference condition, NOT assumed to be an upper bound)",
+   "E1": "unchanged Label Refiner output from point-only supervision (points = expert OBB centres, perturbed per sensitivity levels)",
+   "E2": "best fixed / static repair annotations",
+   "E3": "RECLAIM without feedback updates (v3_init)",
+   "E4": "RECLAIM with partial binary feedback (SIMULATED from expert geometry)",
+   "E5": "RECLAIM with full-vector feedback (SIMULATED from expert geometry)"
+  },
+  "controls": [
+   "identical training image identities and tiles across E0-E5",
+   "identical class mapping (small vehicle) and object inclusion (same objects, matched by point id; E1-E5 never add/drop objects relative to E0)",
+   "identical detector, hyper-parameters, initialization (same pretrained weights + seed set {0,1,2}), optimisation budget (epochs/iterations), augmentation and input resolution",
+   "evaluation on identical expert-annotated held-out EAGLE images (zero source-image, flight-day, campaign and geo-group overlap with training)",
+   "metrics: exact polygon IoU of training annotations vs E0, and dataset-level AP50 / AP50:95 (rotated, exact polygon IoU matching) on the held-out set",
+   "report gap(E0 - E1) and fraction of gap closed (Ek - E1)/(E0 - E1)"
+  ],
+  "point_perturbation_sensitivity": {
+   "levels_m": [
+    0.0,
+    0.3,
+    0.6,
+    1.2,
+    2.2
+   ],
+   "eagle_px_at_25cm": [
+    0.0,
+    1.2,
+    2.4,
+    4.8,
+    8.8
+   ],
+   "model": "isotropic 2-D Gaussian radial offset with the stated median radius (seeded), plus one along-axis-only variant at 0.6 m",
+   "justification": "COWC dot vs Label Refiner VS box centre on the 2,778 matched allocated COWC vehicles: median 3.96 px (0.59 m), p75 8.2 px (1.23 m), p90 14.5 px (2.18 m) at 15 cm; EAGLE points are exact centres (0 m)",
+   "empirical_level": "after the Utah blinded reference exists: median |COWC dot - reference centre| added as one extra level (defined now, value measured later)"
+  }
+ },
+ "cross_dataset_generalization": {
+  "transfers": {
+   "within_cowc": "Toronto+Selwyn feedback -> Utah (fresh city) and -> held-out dev mosaics",
+   "within_eagle": "authorized EAGLE dev -> approved held-out EAGLE geo groups",
+   "cowc_to_eagle": "policy trained on COWC feedback evaluated on EAGLE held-out expert geometry",
+   "eagle_to_cowc": "v3_init (EAGLE-only) evaluated on Utah blinded reference"
+  },
+  "overlap_rule": "zero source-image, flight-day, campaign and geographic-group overlap between train and evaluation in every transfer",
+  "resolution": {
+   "physical_gsd": "COWC native 15 cm; EAGLE native per image (manifest gsd_cm_best_estimate); degraded copies at 15/30/60 cm only where native GSD <= target (degradation_eligible_15_30_60)",
+   "computational_input": "input resizing studied separately from physical GSD; upsampling never claimed as higher physical resolution",
+   "metrics": "exact polygon IoU + consistent dataset-level AP; report expert-vs-weak downstream gap and proportion closed by RECLAIM"
+  }
+ },
+ "downstream_evaluation": "recovered imagery evaluated separately: detectors trained on (i) original LR labels, (ii) RECLAIM-recovered labels, (iii) RECLAIM-recovered + images previously rejected (needs_refinement equivalent), identical everything else; evaluated on sealed sets ONLY at the final, single, pre-registered evaluation",
+ "detector_training": {
+  "status": "NOT AUTHORIZED in v3 - no detector training until the real COWC feedback methodology is validated (H1-H6 reported)"
+ },
+ "eagle_authorization_request": {
+  "status": "PENDING Bridgit's explicit approval - none of these images has been opened",
+  "source": "/workspace/eagle-audit/manifests/optional_dev_calibration.csv + optional_dev_validation.csv (optional_final_test.csv stays sealed; only manifest rows were read)",
+  "proposal": "dev_calibration (57 images) = EAGLE training / policy-development pool for E0-E5; dev_validation (24 images) = held-out expert evaluation for E0-E5 and COWC->EAGLE transfer",
+  "groups": [
+   {
+    "partition": "dev_calibration",
+    "geo_group": "Augsburg",
+    "images": 3,
+    "n_small_vehicles": 5666,
+    "gsd_cm_median": 23.3,
+    "campaigns": 1,
+    "official_splits": [
+     "test",
+     "train",
+     "val"
+    ]
+   },
+   {
+    "partition": "dev_calibration",
+    "geo_group": "Bonn",
+    "images": 1,
+    "n_small_vehicles": 749,
+    "gsd_cm_median": 20.0,
+    "campaigns": 1,
+    "official_splits": [
+     "val"
+    ]
+   },
+   {
+    "partition": "dev_calibration",
+    "geo_group": "Hungary",
+    "images": 2,
+    "n_small_vehicles": 688,
+    "gsd_cm_median": 25.7,
+    "campaigns": 2,
+    "official_splits": [
+     "test",
+     "train"
+    ]
+   },
+   {
+    "partition": "dev_calibration",
+    "geo_group": "Kaufbeuren",
+    "images": 2,
+    "n_small_vehicles": 1442,
+    "gsd_cm_median": 13.4,
+    "campaigns": 1,
+    "official_splits": [
+     "test",
+     "train"
+    ]
+   },
+   {
+    "partition": "dev_calibration",
+    "geo_group": "Kitzingen",
+    "images": 1,
+    "n_small_vehicles": 818,
+    "gsd_cm_median": 14.8,
+    "campaigns": 1,
+    "official_splits": [
+     "test"
+    ]
+   },
+   {
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "images": 10,
+    "n_small_vehicles": 4266,
+    "gsd_cm_median": 15.5,
+    "campaigns": 2,
+    "official_splits": [
+     "test",
+     "train",
+     "val"
+    ]
+   },
+   {
+    "partition": "dev_calibration",
+    "geo_group": "Stuttgart",
+    "images": 7,
+    "n_small_vehicles": 10935,
+    "gsd_cm_median": 22.4,
+    "campaigns": 2,
+    "official_splits": [
+     "test",
+     "train",
+     "val"
+    ]
+   },
+   {
+    "partition": "dev_calibration",
+    "geo_group": "Wacken",
+    "images": 9,
+    "n_small_vehicles": 11907,
+    "gsd_cm_median": 9.6,
+    "campaigns": 2,
+    "official_splits": [
+     "test",
+     "train",
+     "val"
+    ]
+   },
+   {
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "images": 22,
+    "n_small_vehicles": 16913,
+    "gsd_cm_median": 4.5,
+    "campaigns": 2,
+    "official_splits": [
+     "test",
+     "train",
+     "val"
+    ]
+   },
+   {
+    "partition": "dev_validation",
+    "geo_group": "Camargue_FR",
+    "images": 4,
+    "n_small_vehicles": 1512,
+    "gsd_cm_median": 30.8,
+    "campaigns": 1,
+    "official_splits": [
+     "test",
+     "train",
+     "val"
+    ]
+   },
+   {
+    "partition": "dev_validation",
+    "geo_group": "Chicago",
+    "images": 9,
+    "n_small_vehicles": 1136,
+    "gsd_cm_median": 8.8,
+    "campaigns": 3,
+    "official_splits": [
+     "test",
+     "train",
+     "val"
+    ]
+   },
+   {
+    "partition": "dev_validation",
+    "geo_group": "Elmau",
+    "images": 7,
+    "n_small_vehicles": 1487,
+    "gsd_cm_median": 13.3,
+    "campaigns": 1,
+    "official_splits": [
+     "test",
+     "train",
+     "val"
+    ]
+   },
+   {
+    "partition": "dev_validation",
+    "geo_group": "Solsona_ES",
+    "images": 4,
+    "n_small_vehicles": 12,
+    "gsd_cm_median": 7.8,
+    "campaigns": 4,
+    "official_splits": [
+     "test",
+     "train",
+     "val"
+    ]
+   }
+  ],
+  "n_images": 81,
+  "n_small_vehicles": 57531,
+  "images": [
+   {
+    "image": "2018-05-07-HySpex-Augsburg--mitte-4K0G0141_invorstudie_aber_mit_allen_klassen.JPG",
+    "partition": "dev_calibration",
+    "geo_group": "Augsburg",
+    "campaign": "2018-05-07-HySpex-Augsburg--mitte",
+    "official_split": "val",
+    "gsd_cm": 21.1,
+    "n_small": 85,
+    "sha256": "e58e73ac62811f333e8912619842cd76b27bb5f33786edf554ffdfe6ec02c5cc"
+   },
+   {
+    "image": "2018-05-07-HySpex-Augsburg--mitte-4K0G0474_invorstudie_aber_mit_allen_klassen.JPG",
+    "partition": "dev_calibration",
+    "geo_group": "Augsburg",
+    "campaign": "2018-05-07-HySpex-Augsburg--mitte",
+    "official_split": "train",
+    "gsd_cm": 23.3,
+    "n_small": 2523,
+    "sha256": "1583d60a9fae7d29ad71e7355d581fa7b0ece26f6c502903b2433856c820f7de"
+   },
+   {
+    "image": "2018-05-07-HySpex-Augsburg--mitte-4K0G0493_invorstudie_aber_mit_allen_klassen.JPG",
+    "partition": "dev_calibration",
+    "geo_group": "Augsburg",
+    "campaign": "2018-05-07-HySpex-Augsburg--mitte",
+    "official_split": "test",
+    "gsd_cm": 24.6,
+    "n_small": 3058,
+    "sha256": "c6ec5e34d2dceabb5ace8f875f74bd58b85dd452271d104fee77a2c914bff4b7"
+   },
+   {
+    "image": "2011-10-03-Crowd-bonn2011_gsd_200_N0100.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Bonn",
+    "campaign": "2011-10-03-Crowd-bonn2011_gsd_200",
+    "official_split": "val",
+    "gsd_cm": 20.0,
+    "n_small": 749,
+    "sha256": "89a032096e5cfecb82d5ec6cdbfd5a6e4cf0d6c9cc3f3d333768ba5ed463687d"
+   },
+   {
+    "image": "2010-10-11-Ungarn-mitte-yp3x0150.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Hungary",
+    "campaign": "2010-10-11-Ungarn-mitte",
+    "official_split": "train",
+    "gsd_cm": 25.7,
+    "n_small": 416,
+    "sha256": "b4c284933618a37ae4dafb349cc76662f3d773fa081a7fe9d66551b58ebe4b31"
+   },
+   {
+    "image": "2010-10-11-Ungarn-rechts-yr7e0151.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Hungary",
+    "campaign": "2010-10-11-Ungarn-rechts",
+    "official_split": "test",
+    "gsd_cm": 25.7,
+    "n_small": 272,
+    "sha256": "6149712be8ee58b7dc087ff127fbdef2f97ea2ec7e7845693f7dfca5cb006c88"
+   },
+   {
+    "image": "2018-04-28-HySpex-Kaufbeuren-mitte-4K0G0013_invorstudie_aber_mit_allen_klassen.JPG",
+    "partition": "dev_calibration",
+    "geo_group": "Kaufbeuren",
+    "campaign": "2018-04-28-HySpex-Kaufbeuren-mitte",
+    "official_split": "test",
+    "gsd_cm": 13.4,
+    "n_small": 860,
+    "sha256": "8abc1dd9473469e92cc3cffdc988175b49fdbd7aebb0ff67a8be5ba511a3398d"
+   },
+   {
+    "image": "2018-04-28-HySpex-Kaufbeuren-mitte-4K0G0165_invorstudie_aber_mit_allen_klassen.JPG",
+    "partition": "dev_calibration",
+    "geo_group": "Kaufbeuren",
+    "campaign": "2018-04-28-HySpex-Kaufbeuren-mitte",
+    "official_split": "train",
+    "gsd_cm": 13.4,
+    "n_small": 582,
+    "sha256": "9fb9777a475285515fe37cdfd4256da41172b6c6175279f3b257012a695cc9ff"
+   },
+   {
+    "image": "2015-04-22-Kitzingen-mitte-4K0G0036.JPG",
+    "partition": "dev_calibration",
+    "geo_group": "Kitzingen",
+    "campaign": "2015-04-22-Kitzingen-mitte",
+    "official_split": "test",
+    "gsd_cm": 14.8,
+    "n_small": 818,
+    "sha256": "a29f835a11b01805192a49f8d1a4c2f84386f45645967ed0f0a757c69a6d4692"
+   },
+   {
+    "image": "2015-11-04-Magdeburg-L-L0504.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "campaign": "2015-11-04-Magdeburg-L",
+    "official_split": "test",
+    "gsd_cm": 15.6,
+    "n_small": 349,
+    "sha256": "81f645061c51a22bb4131c363bd0d07fcae640fbe90b4ed2888cb868ae293354"
+   },
+   {
+    "image": "2015-11-04-Magdeburg-L-L0606.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "campaign": "2015-11-04-Magdeburg-L",
+    "official_split": "val",
+    "gsd_cm": 16.0,
+    "n_small": 488,
+    "sha256": "6c127e98d223d74db85e6679266d0c58bdc36d6786475d5aeefa90f6b9e5f7e4"
+   },
+   {
+    "image": "2015-11-04-Magdeburg-L-L1199.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "campaign": "2015-11-04-Magdeburg-L",
+    "official_split": "test",
+    "gsd_cm": 15.6,
+    "n_small": 210,
+    "sha256": "91cad24c73af1597787c70348c4955ce5f2f214cef08f973e401cc074b7aa724"
+   },
+   {
+    "image": "2015-11-04-Magdeburg-L-L1251.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "campaign": "2015-11-04-Magdeburg-L",
+    "official_split": "train",
+    "gsd_cm": 15.2,
+    "n_small": 288,
+    "sha256": "3876938d265b8928e5eff5e5c0f0fc56b1ff352465099347e85a93f63e3901b8"
+   },
+   {
+    "image": "2015-11-04-Magdeburg-L-L1514.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "campaign": "2015-11-04-Magdeburg-L",
+    "official_split": "test",
+    "gsd_cm": 15.5,
+    "n_small": 551,
+    "sha256": "9fd4e0d80c29e8b32bc8cc60352f742a22c1442c5a852fbc1f1631652a52c86e"
+   },
+   {
+    "image": "2015-11-04-Magdeburg-R-R0510.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "campaign": "2015-11-04-Magdeburg-R",
+    "official_split": "train",
+    "gsd_cm": 15.5,
+    "n_small": 246,
+    "sha256": "f3bf41f446170693601c837a7169e9a1aa059b040a0b4382609de72c6284ead3"
+   },
+   {
+    "image": "2015-11-04-Magdeburg-R-R0780.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "campaign": "2015-11-04-Magdeburg-R",
+    "official_split": "train",
+    "gsd_cm": 14.2,
+    "n_small": 22,
+    "sha256": "ab4288ba417455f5ac21249e273ea5b63137530d21504f959792b45944885d6c"
+   },
+   {
+    "image": "2015-11-04-Magdeburg-R-R1482.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "campaign": "2015-11-04-Magdeburg-R",
+    "official_split": "train",
+    "gsd_cm": 16.2,
+    "n_small": 741,
+    "sha256": "c9a77c438ab5a4c8b6f6b32cc95529f85b327c5f7dd413516bba8320088314e3"
+   },
+   {
+    "image": "2015-11-04-Magdeburg-R-R1530.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "campaign": "2015-11-04-Magdeburg-R",
+    "official_split": "train",
+    "gsd_cm": 15.2,
+    "n_small": 1058,
+    "sha256": "91483fc4c30a04cbb37a8c828ace3eefe57381a6a3c5fdb73fdcb915aae987f4"
+   },
+   {
+    "image": "2015-11-04-Magdeburg-R-R1565.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Magdeburg",
+    "campaign": "2015-11-04-Magdeburg-R",
+    "official_split": "val",
+    "gsd_cm": 15.2,
+    "n_small": 313,
+    "sha256": "47ccfadd6e25bd3f26f904db16d43e07df6465f56201de9bf6bd62055b9d8c0f"
+   },
+   {
+    "image": "2013-06-28-Stuttgart-Feuerwehr-mitte-N0002.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Stuttgart",
+    "campaign": "2013-06-28-Stuttgart-Feuerwehr-mitte",
+    "official_split": "test",
+    "gsd_cm": 22.2,
+    "n_small": 1434,
+    "sha256": "785750e9f20836849cc2318e76e80fc2f8726d992c80da54be9e8c0afc44a369"
+   },
+   {
+    "image": "2013-06-28-Stuttgart-Feuerwehr-mitte-N0009.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Stuttgart",
+    "campaign": "2013-06-28-Stuttgart-Feuerwehr-mitte",
+    "official_split": "train",
+    "gsd_cm": 22.4,
+    "n_small": 1331,
+    "sha256": "d6669977c0ba4a5790cd4ec881f5bb868d90c074b65d9eb52de251aad15598cc"
+   },
+   {
+    "image": "2013-06-28-Stuttgart-Feuerwehr-mitte-N0027.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Stuttgart",
+    "campaign": "2013-06-28-Stuttgart-Feuerwehr-mitte",
+    "official_split": "train",
+    "gsd_cm": 21.6,
+    "n_small": 1481,
+    "sha256": "3e235e08bc6987649e1522f29ccc864e7f7f4056c279aa5b640d8731f18fc4ab"
+   },
+   {
+    "image": "2013-06-28-Stuttgart-Feuerwehr-mitte-N0098.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Stuttgart",
+    "campaign": "2013-06-28-Stuttgart-Feuerwehr-mitte",
+    "official_split": "train",
+    "gsd_cm": 21.3,
+    "n_small": 460,
+    "sha256": "dbd214f66867f510bbca383be65abb90068cff9ab44c4035d383a54cd386cffd"
+   },
+   {
+    "image": "2013-06-28-Stuttgart-Feuerwehr-mitte-N0141.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Stuttgart",
+    "campaign": "2013-06-28-Stuttgart-Feuerwehr-mitte",
+    "official_split": "train",
+    "gsd_cm": 23.3,
+    "n_small": 1305,
+    "sha256": "eb0180f03aeea9f22d1b8b8a3ff49ee9af6230cbb49ae0c0203e2ef920637bad"
+   },
+   {
+    "image": "2013-06-28-Stuttgart-Feuerwehr-mitte-N0166.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Stuttgart",
+    "campaign": "2013-06-28-Stuttgart-Feuerwehr-mitte",
+    "official_split": "test",
+    "gsd_cm": 23.0,
+    "n_small": 1542,
+    "sha256": "5cd64b02ab16f22d3caab663525dd697f0ff1042e44a19e8c53c1c35526fbe87"
+   },
+   {
+    "image": "2013-06-28-Stuttgart-Feuerwehr-rechts-R0153.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Stuttgart",
+    "campaign": "2013-06-28-Stuttgart-Feuerwehr-rechts",
+    "official_split": "val",
+    "gsd_cm": 30.0,
+    "n_small": 3382,
+    "sha256": "2bd04c8a9b6e6b8441c148144a2e481988b7a92111e1d884739e6bc60daa35e6"
+   },
+   {
+    "image": "2016-08-04-wacken-Satz3-links-L0036.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wacken",
+    "campaign": "2016-08-04-wacken-Satz3-links",
+    "official_split": "train",
+    "gsd_cm": 11.3,
+    "n_small": 1524,
+    "sha256": "e3c5894ea828a353f4fa7936ca54f48c8d82d8fefa014af9e282dc1d90a5003f"
+   },
+   {
+    "image": "2016-08-04-wacken-Satz3-links-L0214.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wacken",
+    "campaign": "2016-08-04-wacken-Satz3-links",
+    "official_split": "val",
+    "gsd_cm": 9.5,
+    "n_small": 1660,
+    "sha256": "50b904a4de622feaf8c3cdf1dab9290517b53d632b26e1b8e9938bc13ef77e14"
+   },
+   {
+    "image": "2016-08-04-wacken-Satz3-links-L0451.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wacken",
+    "campaign": "2016-08-04-wacken-Satz3-links",
+    "official_split": "train",
+    "gsd_cm": 8.8,
+    "n_small": 444,
+    "sha256": "fe1b313aed81d1e5409e94592322e8a9f965c8a1135af7ea14611c30273c92d0"
+   },
+   {
+    "image": "2016-08-04-wacken-Satz3-links-L0535.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wacken",
+    "campaign": "2016-08-04-wacken-Satz3-links",
+    "official_split": "test",
+    "gsd_cm": 10.0,
+    "n_small": 2186,
+    "sha256": "128e52a706d1ab67c50637a2cb56a097f2cceab3d7ab21d51584ddeac328ce0b"
+   },
+   {
+    "image": "2016-08-04-wacken-Satz3-links-L0667.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wacken",
+    "campaign": "2016-08-04-wacken-Satz3-links",
+    "official_split": "train",
+    "gsd_cm": 9.6,
+    "n_small": 502,
+    "sha256": "d0ec4e352c3060679a0d9d6ccdfa60085644ad381ef0dd4d458a4a12924d86dc"
+   },
+   {
+    "image": "2016-08-04-wacken-Satz3-rechts-R0568.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wacken",
+    "campaign": "2016-08-04-wacken-Satz3-rechts",
+    "official_split": "train",
+    "gsd_cm": 10.0,
+    "n_small": 1928,
+    "sha256": "71cd684f7e80ba66d57966401862ea02769012f9c8979799873268baa2608c6b"
+   },
+   {
+    "image": "2016-08-04-wacken-Satz3-rechts-R0606.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wacken",
+    "campaign": "2016-08-04-wacken-Satz3-rechts",
+    "official_split": "test",
+    "gsd_cm": 10.1,
+    "n_small": 1317,
+    "sha256": "8d6abb296306ba33c41cd3b4c000ad870562f45d20b34d1e2555d2f9eef03eee"
+   },
+   {
+    "image": "2016-08-04-wacken-Satz3-rechts-R0648.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wacken",
+    "campaign": "2016-08-04-wacken-Satz3-rechts",
+    "official_split": "train",
+    "gsd_cm": 9.6,
+    "n_small": 469,
+    "sha256": "132ad1147b4010366ea78c4fc67dc06041413d063096e32f17b824481b037f45"
+   },
+   {
+    "image": "2016-08-04-wacken-Satz3-rechts-R0678.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wacken",
+    "campaign": "2016-08-04-wacken-Satz3-rechts",
+    "official_split": "test",
+    "gsd_cm": 9.1,
+    "n_small": 1877,
+    "sha256": "3462b80852c14cec6f74ab54996409120ef3e0e730e47a0c66752909d484a97e"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0028.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "train",
+    "gsd_cm": 5.2,
+    "n_small": 583,
+    "sha256": "ce67bc032c92ca4ff8daf6a44f87fc88ce58636ea7a73f66ae736c027522d722"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0033.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "train",
+    "gsd_cm": 10.0,
+    "n_small": 821,
+    "sha256": "32386e4799ecbf8c3b885ae689ad74bddc41cb18ee6a147e13fd189ebf7e6102"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0060.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "test",
+    "gsd_cm": 4.5,
+    "n_small": 665,
+    "sha256": "914fab9cb820e3d7483907fa6f6bfd3ce7900e5a51124fcd125949b0d1c09f81"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0078.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "train",
+    "gsd_cm": 4.2,
+    "n_small": 343,
+    "sha256": "4ba104bb4bf91351b3b96b5c2c24bf5c9598db7c74051480ba6a0af539786604"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0101.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "train",
+    "gsd_cm": 3.8,
+    "n_small": 421,
+    "sha256": "018a23391a45daf9c00c403f7e2b34024c55cc297e6d60113c797d3b56bf6c63"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0115.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "test",
+    "gsd_cm": 3.9,
+    "n_small": 593,
+    "sha256": "c4e8d1da029cfa3daac3cc2148e5bae5a3684f61645d8ff1b594ebafaab10883"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0128.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "train",
+    "gsd_cm": 4.5,
+    "n_small": 725,
+    "sha256": "58c327e9f0e61e8263ee1fbdee58ee5aa09f9937db6d75f27c0c3d75a5e85a7c"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0131.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "test",
+    "gsd_cm": 4.5,
+    "n_small": 1039,
+    "sha256": "50871c3457296e01fee2729b351ba06443f29a34b44e7537d4c6794545374db3"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0133.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "train",
+    "gsd_cm": 4.6,
+    "n_small": 996,
+    "sha256": "1ed14a0aa9d6c2efc429b63c9a24d51adbf1359f60403842566d7a03553cadfd"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0150.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "test",
+    "gsd_cm": 4.3,
+    "n_small": 726,
+    "sha256": "04b4eaf528d37fb4fed0a5abac3cc60c2a7156b5d10cdc6941f8c114f85474e2"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-links-L0169.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-links",
+    "official_split": "val",
+    "gsd_cm": 4.9,
+    "n_small": 1145,
+    "sha256": "88f96deeafea6e978db6aa7e3d131ee5b462be1da5717302ad4f50c5cf47e727"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0030.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "train",
+    "gsd_cm": 11.8,
+    "n_small": 3566,
+    "sha256": "5eabd7f8808e183a168bf79b5b94333befd95579e3c991122e5372b7d2b544ab"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0035.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "test",
+    "gsd_cm": 4.6,
+    "n_small": 166,
+    "sha256": "133700b63b1b839631752eb9af177acc2e62364e036e00916a386f25d3d29974"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0042.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "test",
+    "gsd_cm": 4.6,
+    "n_small": 704,
+    "sha256": "33f1f131fc43701aceda239f6f05989dc60d5a0ec95ec70fae5982e17fe47032"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0044.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "train",
+    "gsd_cm": 4.7,
+    "n_small": 748,
+    "sha256": "3c8475e5918e431477b767567a9095f1e7e87db0998b87a2b751713b1cf3b1d2"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0060.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "val",
+    "gsd_cm": 4.4,
+    "n_small": 659,
+    "sha256": "72cd3c41d6b621795ae2134ae4171ea725a9686ca647b3fbbcd1cd58ca59b5fd"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0081.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "train",
+    "gsd_cm": 4.0,
+    "n_small": 340,
+    "sha256": "c436ddffe4797ca3b39604c2870c7f1aff061d7d8fef03505d532516f217dcc2"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0133.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "test",
+    "gsd_cm": 4.4,
+    "n_small": 533,
+    "sha256": "d8a52259bdaad909eb9c8775441b225666f0ed4de21dcd8c03754efb9046d760"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0134.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "train",
+    "gsd_cm": 4.4,
+    "n_small": 382,
+    "sha256": "3589c52cb2b5aecbb33d73f67b6dcd81bda8e7d7dbea427b6504a238d963b975"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0147.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "test",
+    "gsd_cm": 4.7,
+    "n_small": 339,
+    "sha256": "4aa8c4756883afafe493b8c5bf88b678c0455fd9b1acc125638ba288fb4bb198"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0156.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "val",
+    "gsd_cm": 4.3,
+    "n_small": 823,
+    "sha256": "071f4e02071ef4ef434bbe68d6098f1aa3c872843ff009c92c2e45762238df86"
+   },
+   {
+    "image": "2016-08-02-wolfsburg-rechts-R0164.jpg",
+    "partition": "dev_calibration",
+    "geo_group": "Wolfsburg",
+    "campaign": "2016-08-02-wolfsburg-rechts",
+    "official_split": "train",
+    "gsd_cm": 4.7,
+    "n_small": 596,
+    "sha256": "560047ea861fea3b72b0bd5b6f37fe8e86c02e291172bf06273acf6a88d8d37f"
+   },
+   {
+    "image": "2007-06-23-Camargue-mitte-YP3X0010.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Camargue_FR",
+    "campaign": "2007-06-23-Camargue-mitte",
+    "official_split": "test",
+    "gsd_cm": 30.7,
+    "n_small": 383,
+    "sha256": "8830d11241352e5656fb0ff401c961e9c7012f50b258aa4e81f8b8af463e09b5"
+   },
+   {
+    "image": "2007-06-23-Camargue-mitte-YP3X0027.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Camargue_FR",
+    "campaign": "2007-06-23-Camargue-mitte",
+    "official_split": "train",
+    "gsd_cm": 29.1,
+    "n_small": 353,
+    "sha256": "6bbd53eebe28b46d962708ddc57fd2d8b63278a82067de51ce484d5854474c9c"
+   },
+   {
+    "image": "2007-06-23-Camargue-mitte-YP3X0050.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Camargue_FR",
+    "campaign": "2007-06-23-Camargue-mitte",
+    "official_split": "val",
+    "gsd_cm": 30.9,
+    "n_small": 281,
+    "sha256": "e57a745743ce408cca7cd8d488d49b549d9a94c811722e634053c4af97f77c11"
+   },
+   {
+    "image": "2007-06-23-Camargue-mitte-YP3X0098.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Camargue_FR",
+    "campaign": "2007-06-23-Camargue-mitte",
+    "official_split": "train",
+    "gsd_cm": 31.1,
+    "n_small": 495,
+    "sha256": "bb8e1c78f3b6373c25df031355b020e383a6e38d8b202019d58d13b2cc5453ee"
+   },
+   {
+    "image": "2014-07-25-Chicago--links-F0019.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Chicago",
+    "campaign": "2014-07-25-Chicago--links",
+    "official_split": "test",
+    "gsd_cm": 4.5,
+    "n_small": 165,
+    "sha256": "0cfa54b665635fe1aef8187a3250e7ba553924aece27cd68f9936f5a60a9655b"
+   },
+   {
+    "image": "2014-07-25-Chicago--links-F0046.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Chicago",
+    "campaign": "2014-07-25-Chicago--links",
+    "official_split": "train",
+    "gsd_cm": 6.5,
+    "n_small": 184,
+    "sha256": "8033ade8654fe618aa192cfe302498a2594aa1c868034d81eecd9be162227a22"
+   },
+   {
+    "image": "2014-07-25-Chicago--mitte-S0039.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Chicago",
+    "campaign": "2014-07-25-Chicago--mitte",
+    "official_split": "train",
+    "gsd_cm": 7.6,
+    "n_small": 115,
+    "sha256": "0e59b28c3ad17509bdf04d9b01f34b97697b18c7222b8a3ba35d74cf8aa3e971"
+   },
+   {
+    "image": "2014-07-25-Chicago--mitte-S0268.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Chicago",
+    "campaign": "2014-07-25-Chicago--mitte",
+    "official_split": "val",
+    "gsd_cm": 14.7,
+    "n_small": 71,
+    "sha256": "b0ab6a28144e9efda032550cdfa98956bff6c6db7db7c36a2ba4fb39d89dcf09"
+   },
+   {
+    "image": "2014-07-25-Chicago--mitte-S0310.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Chicago",
+    "campaign": "2014-07-25-Chicago--mitte",
+    "official_split": "test",
+    "gsd_cm": 13.0,
+    "n_small": 91,
+    "sha256": "ccea8c483e2f0d74778c318db3791223ee3a6695d4022b3daae712e9296b1eb4"
+   },
+   {
+    "image": "2014-07-25-Chicago--mitte-S0625.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Chicago",
+    "campaign": "2014-07-25-Chicago--mitte",
+    "official_split": "train",
+    "gsd_cm": 12.0,
+    "n_small": 31,
+    "sha256": "06e5669c9634de325da7ab0cb14c10daf92e10d9c670a66c3256905b47620e22"
+   },
+   {
+    "image": "2014-07-25-Chicago--mitte-S0969.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Chicago",
+    "campaign": "2014-07-25-Chicago--mitte",
+    "official_split": "test",
+    "gsd_cm": 7.6,
+    "n_small": 28,
+    "sha256": "b065aff71dbbd415c2bfb1630466fdb8b2d60d4f6821452b930375555a4baf51"
+   },
+   {
+    "image": "2014-07-25-Chicago--mitte-S1053.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Chicago",
+    "campaign": "2014-07-25-Chicago--mitte",
+    "official_split": "val",
+    "gsd_cm": 8.8,
+    "n_small": 204,
+    "sha256": "275c1b6258f941c65615bf2d38481aa5cb47e35ca17acca3016d212ef7da1856"
+   },
+   {
+    "image": "2014-07-25-Chicago--rechts-R0500.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Chicago",
+    "campaign": "2014-07-25-Chicago--rechts",
+    "official_split": "train",
+    "gsd_cm": 8.8,
+    "n_small": 247,
+    "sha256": "8961cf9c8d23fd7984d00ef8b8a33576c845368807a4b904a99c9ba08c77611e"
+   },
+   {
+    "image": "2015-03-25-Elmau-mitte-4K0G0001.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Elmau",
+    "campaign": "2015-03-25-Elmau-mitte",
+    "official_split": "val",
+    "gsd_cm": 13.4,
+    "n_small": 136,
+    "sha256": "c8642a9744bc6abe581b177953969b4da95e382c17b9fbcdd41531a45cf0e02e"
+   },
+   {
+    "image": "2015-03-25-Elmau-mitte-4K0G0014.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Elmau",
+    "campaign": "2015-03-25-Elmau-mitte",
+    "official_split": "train",
+    "gsd_cm": 13.3,
+    "n_small": 159,
+    "sha256": "105997c611cbd6fe0b85fe14640a3c672055334b62c21f159c16f1f97cdae6a4"
+   },
+   {
+    "image": "2015-03-25-Elmau-mitte-4K0G0026.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Elmau",
+    "campaign": "2015-03-25-Elmau-mitte",
+    "official_split": "test",
+    "gsd_cm": 13.0,
+    "n_small": 286,
+    "sha256": "794d17820dad5338bf1bbafa98acd1b7a938e2b06c69df91b99a79280797e2a6"
+   },
+   {
+    "image": "2015-03-25-Elmau-mitte-4K0G0042.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Elmau",
+    "campaign": "2015-03-25-Elmau-mitte",
+    "official_split": "train",
+    "gsd_cm": 13.3,
+    "n_small": 713,
+    "sha256": "b12a975a559d92f3c547bfc6232291ad50d36270519b1687d21767e3f73bc355"
+   },
+   {
+    "image": "2015-03-25-Elmau-mitte-4K0G0051.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Elmau",
+    "campaign": "2015-03-25-Elmau-mitte",
+    "official_split": "train",
+    "gsd_cm": 12.9,
+    "n_small": 188,
+    "sha256": "f09e7e98e7c0fed6be778a49b920deb430fc85c51c776840193be12bf0730d7b"
+   },
+   {
+    "image": "2015-03-25-Elmau-mitte-4K0G0320.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Elmau",
+    "campaign": "2015-03-25-Elmau-mitte",
+    "official_split": "test",
+    "gsd_cm": 21.6,
+    "n_small": 3,
+    "sha256": "93760602bbf3ea460ae83e23ed2f5410507a5370b96ae885daf4721fc75c3398"
+   },
+   {
+    "image": "2015-03-25-Elmau-mitte-4K0G0446.JPG",
+    "partition": "dev_validation",
+    "geo_group": "Elmau",
+    "campaign": "2015-03-25-Elmau-mitte",
+    "official_split": "train",
+    "gsd_cm": 13.5,
+    "n_small": 2,
+    "sha256": "5315d228f497885103bb873bbd9f77002f0ea2f5950e79e2bf5294d86131b826"
+   },
+   {
+    "image": "2016-02-PHAROS_SOLOSNA-2016-03-01-Solsona-links-L0100.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Solsona_ES",
+    "campaign": "2016-02-PHAROS_SOLOSNA-2016-03-01-Solsona-links",
+    "official_split": "test",
+    "gsd_cm": 8.3,
+    "n_small": 1,
+    "sha256": "411829ddb0fcd7efeae0caf45aee6ac5a81554d7b17c05052eb98acbfd48a9ea"
+   },
+   {
+    "image": "2016-02-PHAROS_SOLOSNA-2016-03-01-Solsona-rechts-R0079.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Solsona_ES",
+    "campaign": "2016-02-PHAROS_SOLOSNA-2016-03-01-Solsona-rechts",
+    "official_split": "train",
+    "gsd_cm": 9.3,
+    "n_small": 2,
+    "sha256": "c1c8ce1faa8c584cc00917c83b5a06e84076dba054ca4c1312de6a4b96d145d9"
+   },
+   {
+    "image": "2016-02-PHAROS_SOLOSNA-2016-03-02-Solsona-links-L0108.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Solsona_ES",
+    "campaign": "2016-02-PHAROS_SOLOSNA-2016-03-02-Solsona-links",
+    "official_split": "val",
+    "gsd_cm": 3.5,
+    "n_small": 6,
+    "sha256": "8f7515e17f92f8666d4b97a1ea49a8016adf6305c3cd95034ba0f23e8ebefc39"
+   },
+   {
+    "image": "2016-02-PHAROS_SOLOSNA-2016-03-02-Solsona-rechts-R0011.jpg",
+    "partition": "dev_validation",
+    "geo_group": "Solsona_ES",
+    "campaign": "2016-02-PHAROS_SOLOSNA-2016-03-02-Solsona-rechts",
+    "official_split": "train",
+    "gsd_cm": 7.3,
+    "n_small": 3,
+    "sha256": "2adff47f2ec40b2bdf2999c738b9f19810b461a6b308651dc5d80e445d3f1f8f"
+   }
+  ],
+  "issue": "the 3 already-authorized EAGLE dev images belong to geo group MUC_region, which eagle-audit's optional partition assigns to final_test: MUC_region can no longer serve as an untouched final test and must be excluded from any EAGLE final-test claim (decision needed)"
+ },
+ "code_sha256": {
+  "agent/policy/neural_ranker_v3.py": "feabe1883e9a0ecd7255537a7c1928079ca080782415b5fdae50a7632ed0ced2",
+  "agent/core_v3.py": "ac0fef00b7805aa2da669794a30f48cca9060deff0b768ed8b1a5fd201358d7e",
+  "agent/verification/acquisition_v3.py": "a1bc9530920f845fd4a786046cc9cc5527c695cd12c63a5358683072e6481d90",
+  "agent/learning/supervision_v3.py": "b495b66fcbe45e24e7966295906edb243bc70a06292103a96612a6f39a6e8ae4",
+  "evaluation/complete_image.py": "23cda8e8851312ef00162392914d587c2cba8f1a24f04030478134ea5860bf72",
+  "experiments/v3/eval_human_rounds.py": "c52731d0388ab351c2affeaa8c9c4d9c7ea45b39dfb4438dcff44445186611ad",
+  "staging/stage_cowc_v3.py": "1532047e2b15f06dba9870a80154af1bd9015b67bd811c66114459c919a1a7a2"
+ }
+}
